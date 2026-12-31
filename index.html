@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Araç İçi EEG &amp; fNIRS Araştırma Portalı</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #2a3a52;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #10b981;
+      --accent-3: #a78bfa;
+      --warn: #f43f5e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #162447 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 40px 20px 64px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--accent);
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: clamp(1.75rem, 3.2vw, 2.55rem);
+      line-height: 1.2;
+      font-weight: 800;
+      margin-bottom: 12px;
+      color: #f8fafc;
+    }
+    .subtitle {
+      max-width: 780px;
+      margin: 0 auto;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+    .en-note {
+      max-width: 780px;
+      margin: 8px auto 0;
+      color: #64748b;
+      font-size: 0.88rem;
+      font-style: italic;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin: 30px 0 34px;
+    }
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 16px;
+      text-align: center;
+    }
+    .stat strong {
+      display: block;
+      font-size: 1.75rem;
+      font-weight: 800;
+      color: #f8fafc;
+      line-height: 1.15;
+    }
+    .stat span {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .ctas {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 36px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 22px;
+      border-radius: 10px;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.95rem;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .btn:hover { transform: translateY(-2px); opacity: 0.94; }
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #10b981);
+      color: #06131f;
+    }
+    .btn-secondary {
+      background: linear-gradient(135deg, #7c3aed, #3b82f6);
+      color: #f8fafc;
+    }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .preview-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      margin-bottom: 34px;
+    }
+    .preview-card img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .preview-caption {
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .preview-caption a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+    }
+    .card h2 {
+      font-size: 1.1rem;
+      margin-bottom: 12px;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card ul {
+      list-style: none;
+      display: grid;
+      gap: 10px;
+    }
+    .card li a {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      background: var(--surface-2);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 8px;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+    .card li a:hover {
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .tag {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .tag-html { background: rgba(16, 185, 129, 0.15); color: #34d399; }
+    .tag-doc { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
+    .tag-data { background: rgba(167, 139, 250, 0.15); color: #c4b5fd; }
+    .gap-table-wrap {
+      overflow-x: auto;
+      margin-top: 22px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .gap-table-wrap h2 {
+      font-size: 1.15rem;
+      margin-bottom: 12px;
+      color: #f8fafc;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      background: rgba(30, 41, 59, 0.6);
+    }
+    tr:last-child td { border-bottom: none; }
+    .pill-confirmed {
+      color: #fb7185;
+      background: rgba(244, 63, 94, 0.14);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .pill-narrowed {
+      color: #fbbf24;
+      background: rgba(251, 191, 36, 0.14);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    footer {
+      text-align: center;
+      margin-top: 40px;
+      color: #64748b;
+      font-size: 0.84rem;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badge">EngResearch &amp; Model Council · Doğrulanmış Dosya</div>
+      <h1>Araç İçi EEG ve fNIRS ile Isı, Duygu Durumu ve Kullanıcı Davranışının ML Analizi</h1>
+      <p class="subtitle">
+        Otonom (SAE L3–L5) ve sürücülü (SAE L0–L2) araçlarda çok-disiplinli literatür taraması, patent peyzajı,
+        ters arama ile doğrulanmış araştırma açıkları ve çift-kör çoklu model karşılaştırma arşivi.
+      </p>
+      <p class="en-note">
+        In-cabin EEG &amp; fNIRS machine learning analysis of thermal comfort, affective state, and user behavior across manual and autonomous driving.
+      </p>
+    </header>
+
+    <section class="stats">
+      <div class="stat">
+        <strong>28</strong>
+        <span>Doğrulanmış Makale (26 hakemli + 2 ön-baskı)</span>
+      </div>
+      <div class="stat">
+        <strong>22</strong>
+        <span>Google Patents Doğrulanmış Patent</span>
+      </div>
+      <div class="stat">
+        <strong>6</strong>
+        <span>Ters Arama ile Doğrulanmış Açık</span>
+      </div>
+      <div class="stat">
+        <strong>3</strong>
+        <span>Çift-Kör Model (9.26 / 8.52 / 8.48)</span>
+      </div>
+    </section>
+
+    <div class="ctas">
+      <a class="btn btn-primary" href="engresearch/research_map.html">Etkileşimli Araştırma Haritasını Aç</a>
+      <a class="btn btn-secondary" href="model-council/comparison_report.html">Model Council Karşılaştırmasını Aç</a>
+      <a class="btn btn-outline" href="https://github.com/can-gokce/eeg-fnirs-in-cabin-ml-research">GitHub Deposu</a>
+    </div>
+
+    <section class="preview-card">
+      <a href="engresearch/research_map.html">
+        <img src="engresearch/research_map.png" alt="EEG ve fNIRS Araştırma İlişki ve Açık Haritası" />
+      </a>
+      <div class="preview-caption">
+        <span>Otomotiv · Mekatronik · Elektrik-Elektronik · Makina Mühendisliği ilişki ve beyaz alan haritası</span>
+        <a href="engresearch/research_map.svg">Vektörel SVG'yi indir →</a>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h2>EngResearch Dosyaları</h2>
+        <ul>
+          <li><a href="engresearch/research_map.html"><span>research_map.html</span><span class="tag tag-html">Canlı</span></a></li>
+          <li><a href="engresearch/report.md"><span>report.md</span><span class="tag tag-doc">Rapor</span></a></li>
+          <li><a href="engresearch/references.bib"><span>references.bib</span><span class="tag tag-data">BibTeX</span></a></li>
+          <li><a href="engresearch/knowledge_graph.json"><span>knowledge_graph.json</span><span class="tag tag-data">JSON</span></a></li>
+          <li><a href="engresearch/research_map.svg"><span>research_map.svg</span><span class="tag tag-doc">SVG</span></a></li>
+          <li><a href="engresearch/research_map.png"><span>research_map.png</span><span class="tag tag-doc">PNG</span></a></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>Model Council Raporları</h2>
+        <ul>
+          <li><a href="model-council/comparison_report.html"><span>comparison_report.html</span><span class="tag tag-html">Canlı</span></a></li>
+          <li><a href="model-council/comparison_report.md"><span>comparison_report.md</span><span class="tag tag-doc">Sentez</span></a></li>
+          <li><a href="model-council/council_session.json"><span>council_session.json</span><span class="tag tag-data">JSON</span></a></li>
+          <li><a href="model-council/peer_review_prompt.md"><span>peer_review_prompt.md</span><span class="tag tag-doc">Kör Metin</span></a></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="gap-table-wrap">
+      <h2>Önceliklendirilmiş 6 Araştırma Açığı (Ters Arama Doğrulamalı)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Kategori</th>
+            <th>Araştırma Açığı</th>
+            <th>Doğrulama</th>
+            <th>N / I / F</th>
+            <th>Skor</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>G1</strong></td>
+            <td><code>unexplored_intersection</code></td>
+            <td>Geçişken araç kabininde Isı × Duygu × Bilişsel Yük × SAE L0–L5 çift-modlu kapalı çevrim ayrıştırma</td>
+            <td><span class="pill-narrowed">NARROWED_GAP</span></td>
+            <td>5 / 5 / 3</td>
+            <td><strong>4.50</strong></td>
+          </tr>
+          <tr>
+            <td><strong>G2</strong></td>
+            <td><code>validation_testing_gap</code></td>
+            <td>Gerçek EV yolunda titreşim, güneş NIR, CISPR 25 / ISO 11452 ve SOTIF doğrulama protokolü</td>
+            <td><span class="pill-confirmed">CONFIRMED_GAP</span></td>
+            <td>4 / 5 / 4</td>
+            <td><strong>4.35</strong></td>
+          </tr>
+          <tr>
+            <td><strong>G3</strong></td>
+            <td><code>academic_patent_gap</code></td>
+            <td>OEM IP kümelerine karşılık açık bilimde güven-kalibreli L3 devralma (TOR) ve güvenlik mimarisi</td>
+            <td><span class="pill-narrowed">NARROWED_GAP</span></td>
+            <td>4 / 5 / 3</td>
+            <td><strong>4.10</strong></td>
+          </tr>
+          <tr>
+            <td><strong>G4</strong></td>
+            <td><code>trl_scalability_gap</code></td>
+            <td>Eksik-modalite dayanıklı, kişiden bağımsız ve gömülü ECU'ya ölçeklenebilir füzyon boru hattı</td>
+            <td><span class="pill-confirmed">CONFIRMED_GAP</span></td>
+            <td>4 / 4 / 4</td>
+            <td><strong>4.00</strong></td>
+          </tr>
+          <tr>
+            <td><strong>G5</strong></td>
+            <td><code>hardware_material_bottleneck</code></td>
+            <td>Güneş/IR ve hareket dayanımlı kuru/kapasitif EEG + kısa-mesafe lock-in seyrek fNIRS donanımı</td>
+            <td><span class="pill-narrowed">NARROWED_GAP</span></td>
+            <td>5 / 4 / 2</td>
+            <td><strong>3.90</strong></td>
+          </tr>
+          <tr>
+            <td><strong>G6</strong></td>
+            <td><code>unexplored_intersection</code></td>
+            <td>SAE L3–L5 yolcularında EV taşıt tutması × ısıl konfor × duygu/güven için hareket-HVAC eş-optimizasyonu</td>
+            <td><span class="pill-confirmed">CONFIRMED_GAP</span></td>
+            <td>4 / 4 / 3</td>
+            <td><strong>3.75</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer>
+      <p>
+        Çevrimdışı / sıfır CDN statik portal · Oturum: <code>mc_20261231_091520_d8208c</code> ·
+        <a href="https://github.com/can-gokce/eeg-fnirs-in-cabin-ml-research">can-gokce/eeg-fnirs-in-cabin-ml-research</a>
+      </p>
+    </footer>
+  </div>
+</body>
+</html>

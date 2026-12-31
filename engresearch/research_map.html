@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EEG ve fNIRS ile Araç İçi Otonom ve Sürücülü Isı, Duygu Durumu ve Kullanıcı Davranışı ML Analizi — EngResearch Map</title>
+<style>
+:root {
+  --bg: #0b1120;
+  --panel: #111827;
+  --panel-alt: #172033;
+  --border: #26324a;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --accent: #6366f1;
+  --central: #4f46e5;
+  --subtopic: #2563eb;
+  --method: #0d9488;
+  --application: #059669;
+  --patent: #d97706;
+  --gap: #f43f5e;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "DejaVu Sans", sans-serif; overflow: hidden; }
+.app { display: grid; grid-template-rows: auto 1fr; grid-template-columns: 1fr 390px; height: 100vh; }
+header {
+  grid-column: 1 / 3;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.title-wrap { min-width: 240px; }
+.title-wrap h1 { font-size: 16px; font-weight: 700; color: #f8fafc; line-height: 1.25; }
+.title-wrap .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.stats { display: flex; gap: 10px; flex-wrap: wrap; }
+.stat {
+  background: var(--panel-alt); border: 1px solid var(--border); border-radius: 8px;
+  padding: 5px 10px; font-size: 12px; display: flex; gap: 6px; align-items: center;
+}
+.stat b { color: #f8fafc; font-size: 13px; }
+.stat.gap b { color: #fda4af; }
+
+.stage { position: relative; background: radial-gradient(circle at 50% 45%, #16223b 0%, #0b1120 70%); overflow: hidden; }
+svg#graph { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; }
+svg#graph.dragging { cursor: grabbing; }
+
+.toolbar {
+  position: absolute; top: 12px; left: 12px; right: 12px;
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center; pointer-events: none;
+}
+.toolbar > * { pointer-events: auto; }
+.pill {
+  background: rgba(17, 24, 39, 0.9); border: 1px solid var(--border); color: var(--text);
+  border-radius: 999px; padding: 5px 11px; font-size: 11.5px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s ease;
+}
+.pill:hover { border-color: #64748b; }
+.pill.active { background: #1e293b; border-color: #93c5fd; color: #ffffff; }
+.pill.inactive { opacity: 0.38; }
+.pill.gap-focus.active { background: rgba(244, 63, 94, 0.2); border-color: var(--gap); color: #ffe4e6; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.dot.dashed { border: 2px dashed #fda4af; background: rgba(244,63,94,0.45); width: 11px; height: 11px; }
+
+.zoom-controls {
+  position: absolute; bottom: 16px; left: 16px; display: flex; gap: 6px;
+}
+.zbtn {
+  background: rgba(17,24,39,0.92); border: 1px solid var(--border); color: var(--text);
+  border-radius: 8px; padding: 6px 10px; font-size: 12px; cursor: pointer;
+}
+.zbtn:hover { background: var(--panel-alt); border-color: #64748b; }
+
+.domain-bar {
+  position: absolute; bottom: 16px; right: 16px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
+}
+
+.sidebar {
+  background: var(--panel); border-left: 1px solid var(--border);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--border); }
+.tab {
+  padding: 11px 10px; text-align: center; font-size: 12.5px; font-weight: 600;
+  background: transparent; border: none; color: var(--muted); cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+.tab.active { color: #f8fafc; border-bottom-color: var(--accent); background: rgba(99,102,241,0.08); }
+.tab-body { padding: 14px 16px; overflow-y: auto; flex: 1; font-size: 13px; line-height: 1.5; }
+.hidden { display: none !important; }
+
+.badge {
+  display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  margin: 0 4px 4px 0; border: 1px solid transparent;
+}
+.badge-domain { background: rgba(99,102,241,0.16); color: #c7d2fe; border-color: rgba(99,102,241,0.35); }
+.badge-gap { background: rgba(244,63,94,0.18); color: #fecdd3; border-color: rgba(244,63,94,0.45); }
+.badge-mat { background: rgba(148,163,184,0.15); color: #e2e8f0; border-color: rgba(148,163,184,0.35); }
+
+.card {
+  background: var(--panel-alt); border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px; margin-bottom: 11px;
+}
+.card.gap-card { border-color: rgba(244,63,94,0.45); cursor: pointer; transition: border-color 0.15s; }
+.card.gap-card:hover { border-color: var(--gap); }
+.card h3 { font-size: 13.5px; color: #f8fafc; margin-bottom: 5px; }
+.card p { font-size: 12px; color: #cbd5e1; margin-bottom: 6px; }
+.card .meta-label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; margin-top: 7px; }
+.score-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.score-box { background: #0f172a; border-radius: 6px; padding: 5px 6px; text-align: center; }
+.score-box span { display: block; font-size: 10px; color: var(--muted); }
+.bar { height: 5px; background: #1e293b; border-radius: 3px; margin-top: 4px; overflow: hidden; }
+.bar > i { display: block; height: 100%; border-radius: 3px; }
+.edge-item {
+  display: flex; justify-content: space-between; gap: 8px; align-items: center;
+  padding: 6px 8px; background: #0f172a; border: 1px solid var(--border); border-radius: 7px;
+  margin-bottom: 6px; font-size: 12px; cursor: pointer;
+}
+.edge-item:hover { border-color: #60a5fa; }
+.edge-rel { font-size: 10.5px; color: var(--muted); }
+.kv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.kv-box { background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; }
+.kv-box b { display: block; font-size: 16px; color: #f8fafc; }
+.kv-box span { font-size: 11px; color: var(--muted); }
+
+@keyframes gapPulse {
+  0%, 100% { stroke-opacity: 0.95; filter: drop-shadow(0 0 6px rgba(244,63,94,0.55)); }
+  50% { stroke-opacity: 0.45; filter: drop-shadow(0 0 14px rgba(244,63,94,0.9)); }
+}
+.node-gap-ring { animation: gapPulse 2.4s ease-in-out infinite; }
+.node-group { cursor: pointer; }
+.node-label { font-size: 11.5px; font-weight: 600; fill: #f1f5f9; pointer-events: none; text-anchor: middle; }
+.node-sub { font-size: 9.5px; fill: #cbd5e1; pointer-events: none; text-anchor: middle; opacity: 0.85; }
+.edge-line { fill: none; pointer-events: none; }
+.edge-label { font-size: 9.5px; fill: #94a3b8; pointer-events: none; text-anchor: middle; }
+.dimmed { opacity: 0.14 !important; }
+.hint { color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+
+@media (max-width: 960px) {
+  .app { grid-template-columns: 1fr; grid-template-rows: auto 56vh 1fr; }
+  header { grid-column: 1; }
+  .sidebar { border-left: none; border-top: 1px solid var(--border); }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="title-wrap">
+      <h1 id="hdr-title"></h1>
+      <div class="sub" id="hdr-sub"></div>
+    </div>
+    <div class="stats" id="hdr-stats"></div>
+  </header>
+
+  <div class="stage">
+    <svg id="graph" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="26" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+        </marker>
+        <marker id="arrow-gap" viewBox="0 0 10 10" refX="26" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185" />
+        </marker>
+        <marker id="arrow-bridge" viewBox="0 0 10 10" refX="26" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+        </marker>
+      </defs>
+      <g id="viewport">
+        <g id="ring-guides"></g>
+        <g id="edges-layer"></g>
+        <g id="nodes-layer"></g>
+      </g>
+    </svg>
+
+    <div class="toolbar" id="cat-toolbar"></div>
+    <div class="zoom-controls">
+      <button class="zbtn" id="btn-zin">+</button>
+      <button class="zbtn" id="btn-zout">−</button>
+      <button class="zbtn" id="btn-fit"></button>
+      <button class="zbtn" id="btn-reheat"></button>
+    </div>
+    <div class="domain-bar" id="domain-toolbar"></div>
+  </div>
+
+  <aside class="sidebar">
+    <div class="tabs">
+      <button class="tab active" data-tab="inspector" id="tab-inspector"></button>
+      <button class="tab" data-tab="gaps" id="tab-gaps"></button>
+    </div>
+    <div class="tab-body" id="body-inspector"></div>
+    <div class="tab-body hidden" id="body-gaps"></div>
+  </aside>
+</div>
+
+<script>
+const GRAPH_DATA = {"topic": "EEG ve fNIRS ile Araç İçi Otonom ve Sürücülü Isı, Duygu Durumu ve Kullanıcı Davranışı ML Analizi", "language": "tr", "generated_at": "2026-12-31T09:31:24.823154+00:00", "domains": ["automotive", "mechatronics", "eee", "mechanical"], "executive_summary": "Bu sentez raporu, EngResearch çok-disiplinli doğrulama süreci ve Model Council çift-kör akran değerlendirmesi (Oturum: mc_20261231_091520_d8208c; Gemini Helium (XHigh) 9.26/10, Orchestrator (Neon) 8.52/10, Gemini Neon (XHigh) 8.48/10) kapsamında 28 doğrulanmış akademik çalışma (22 çekirdek + 6 destekleyici/ters-arama; 2 hakemsiz ön-baskı açıkça etiketlenmiş) ve 22 Google Patents-doğrulanmış patenti birleştirir. Temel bulgular: (1) Hakemli literatürde geçişken araç kabininde ısı durumu × duygu durumu × aktif-vs-otonom sürüş davranışını eşzamanlı EEG+fNIRS ve kapalı çevrim ML ile ayrıştıran bir çalışma henüz yoktur (S1 SSRN ve P17 arXiv hakemsiz ön-baskılardır). (2) EV yolcu taşıt tutmasında EEG+fNIRS GCN füzyonu F1 skorunda EEG'ye göre +%11.4, fNIRS'e göre +%8.2 artış raporlamıştır (P4). (3) Çekirdek 22 makalede eee (17), automotive (14) ve mechatronics (14) ağırlıklı iken mechanical disiplini (6/22) en zayıf halkadır. (4) Toyota, Hyundai/Kia/Mobis, Lear ve GM patentleri temassız başlık algılama ve CAN/kamera bağlamsallaştırmasında akademinin önündedir; ancak CISPR 25/ISO 11452 EMC, güneş/DMS IR paraziti, eksik-modalite dayanıklılığı ve ISO 21448 (SOTIF) doğrulaması her iki tarafta da kritik araştırma açığıdır.", "methodology_notes": "Hibrit EngResearch + Model Council (mc_20261231_091520_d8208c) iş akışı ile yürütüldü. Tüm DOİ'ler Crossref (ve arXiv:2512.09190 için OpenAlex) üzerinden engresearch_verify_doi ile doğrulandı; atıf sayıları Crossref değerleridir (P17 hariç OpenAlex). Hakemsiz ön-baskılar (P17 arXiv, P23/S1 SSRN) açıkça etiketlenmiştir. PatentsView API anahtarı bulunmadığından (no_api_key) tüm patentler Google Patents (engresearch_fetch_google_patent) ile doğrulandı (0 engel/CAPTCHA). Hukuki statü notları: PAT6 (US20210153792A1) Granted statüsüyle birlikte A1 yayım kodu taşır (nihai B-serisi teyit edilmelidir); PAT2 (CN219903983U) Çin faydalı modelidir; PCT WO 'Ceased' yalnızca uluslararası fazın sona erdiğini gösterir; 'Pending' henüz tescilli hak değildir; 'Abandoned'/'Withdrawn' devam ailesi içerebilir ve önceki teknik oluşturur. Kullanıcının seçtiği 'opus 5.5 high' modeli bu Antigravity oturumunun erişilebilir invoke_subagent listesinde bulunmadığından hata olarak kaydedildi. Çift-kör hakem puanları: Gemini Helium (XHigh) 9.26 (akran 9.24, Borda 6, 3/3 1.'lik), Orchestrator (Neon) 8.52 (akran 8.58, Borda 1), Gemini Neon (XHigh) 8.48 (akran 8.46, Borda 2).", "papers": [{"id": "P1", "title": "Concurrent fNIRS and EEG for Brain Function Investigation: A Systematic, Methodology-Focused Review", "authors": ["Rihui Li", "Dalin Yang", "Feng Fang", "Keum-Shik Hong", "Allan L. Reiss", "Yingchun Zhang"], "year": 2022, "venue": "Sensors", "doi": "10.3390/s22155865", "url": "https://doi.org/10.3390/s22155865", "citations": 263, "source": "crossref", "domain_tags": ["mechatronics", "eee"], "key_finding": "Eşzamanlı EEG ve fNIRS donanım uyumluluğu, nörovasküler eşleşme ve çok-modlu füzyon yöntemlerini sistematik derler.", "limitations": "Araç içi titreşim, güneş ışığı ve kabin HVAC koşulları dışındaki klinik/bilişsel paradigmalara odaklıdır."}, {"id": "P2", "title": "A Methodological Review of fNIRS in Driving Research: Relevance to the Future of Autonomous Vehicles", "authors": ["Stephanie Balters", "Joseph M. Baker", "Joseph W. Geeseman", "Allan L. Reiss"], "year": 2021, "venue": "Frontiers in Human Neuroscience", "doi": "10.3389/fnhum.2021.637589", "url": "https://doi.org/10.3389/fnhum.2021.637589", "citations": 37, "source": "crossref", "domain_tags": ["automotive", "mechatronics"], "key_finding": "Taşınabilir fNIRS deney tasarımlarını ve SAE otonomi seviyelerinde bilişsel yük/insan-otomasyon etkileşimini özetler.", "limitations": "Tek-modlu fNIRS odaklıdır; gerçek yol testi ve standart artefakt düzeltme eksikliğine dikkat çeker."}, {"id": "P3", "title": "EEG/fNIRS Based Workload Classification Using Functional Brain Connectivity and Machine Learning", "authors": ["Jun Cao", "Enara Martin Garro", "Yifan Zhao"], "year": 2022, "venue": "Sensors", "doi": "10.3390/s22197623", "url": "https://doi.org/10.3390/s22197623", "citations": 66, "source": "crossref", "domain_tags": ["eee", "mechatronics", "automotive"], "key_finding": "Fonksiyonel beyin bağlanırlığı öznitelikleriyle hibrit EEG-fNIRS çok düzeyli zihinsel iş yükü ML sınıflandırması sunar.", "limitations": "Gerçek yol hareket artefaktları yerine kontrollü görevlerde doğrulanmıştır."}, {"id": "P4", "title": "A Brain Network Analysis Model for Motion Sickness in Electric Vehicles Based on EEG and fNIRS Signal Fusion", "authors": ["Bin Ren", "Pengyu Ren", "Wenfa Luo", "Jingze Xin"], "year": 2024, "venue": "Sensors", "doi": "10.3390/s24206613", "url": "https://doi.org/10.3390/s24206613", "citations": 5, "source": "crossref", "domain_tags": ["automotive", "eee", "mechatronics"], "key_finding": "EV taşıt tutması için EEG bant öznitelikleri ve fNIRS oksijenasyonunu GCN ile birleştirir (F1: EEG'ye +%11.4, fNIRS'e +%8.2).", "limitations": "Yolcu taşıt tutmasına odaklıdır; sürücü devralma, ısıl konfor ve çok araçlı EV EMC yoktur."}, {"id": "P5", "title": "Advancing Cognitive Load Detection in Simulated Driving Scenarios Through Deep Learning and fNIRS Data", "authors": ["Mehshan Ahmed Khan", "Houshyar Asadi", "Mohammad Reza Chalak Qazani", "Ghazal Bargshady", "Sam Oladazimi", "Thuong Hoang", "Ghazal Rahimzadeh", "Zoran Najdovski"], "year": 2025, "venue": "Sensors", "doi": "10.3390/s25164921", "url": "https://doi.org/10.3390/s25164921", "citations": 4, "source": "crossref", "domain_tags": ["automotive", "eee"], "key_finding": "Gece-yağmur sürüş simülatöründe N=38 katılımcıyla işitsel n-back görevlerinde fNIRS+DL bilişsel yük tespiti yapar.", "limitations": "Eşzamanlı EEG ve gerçek yol aydınlatma/titreşim bozulmaları yoktur."}, {"id": "P6", "title": "Supervised machine learning of thermal comfort under different indoor temperatures using EEG measurements", "authors": ["Xin Shan", "En-Hua Yang"], "year": 2020, "venue": "Energy and Buildings", "doi": "10.1016/j.enbuild.2020.110305", "url": "https://doi.org/10.1016/j.enbuild.2020.110305", "citations": 84, "source": "crossref", "domain_tags": ["mechanical", "eee"], "key_finding": "Farklı iç ortam sıcaklıklarında EEG spektral öznitelikleriyle denetimli ML ısıl konfor tahmini gösterir.", "limitations": "Geçişken/radyant asimetrik araç kabini yerine kararlı bina ortamında yürütülmüştür."}, {"id": "P7", "title": "A feasibility study on using fNIRS brain signals to recognize personal thermal sensation and thermal comfort conditions", "authors": ["P. M. Sharooni", "M. Maerefat", "S. A. Zolfaghari", "M. Dadgostar"], "year": 2023, "venue": "Journal of Exposure Science & Environmental Epidemiology", "doi": "10.1038/s41370-023-00609-y", "url": "https://doi.org/10.1038/s41370-023-00609-y", "citations": 6, "source": "crossref", "domain_tags": ["mechanical", "eee"], "key_finding": "19 °C ve 28.8 °C kararlı koşullarda prefrontal fNIRS ve lojistik regresyonla kişisel ısıl his/konfor ayrımını sınar.", "limitations": "İki sabit sıcaklık; sürüş yükü, radyant asimetri ve EEG füzyonu yoktur."}, {"id": "P8", "title": "Effects of Vehicle Air Temperature on Drivers’ Cognitive Abilities Based on EEG", "authors": ["Xianglin Wang", "Qian Yang", "Yingni Zhai", "Haobo Niu", "Xinta Wang"], "year": 2023, "venue": "Sustainability", "doi": "10.3390/su15021673", "url": "https://doi.org/10.3390/su15021673", "citations": 19, "source": "crossref", "domain_tags": ["automotive", "mechanical", "eee"], "key_finding": "Araç kabininde 20/23/26/30 °C'de 160 dk maruziyet ve 16 kanallı EEG (N=10 erkek) ile bilişsel etkiyi inceler.", "limitations": "Çok küçük tek-cinsiyet örneklem (N=10); fNIRS, yol hareketi ve kapalı çevrim ML-HVAC yoktur."}, {"id": "P9", "title": "Effects of driving behavior on human thermal perception and electroencephalogram in vehicles", "authors": ["Xin Xu", "Lanping Zhao", "Yuxin Hu", "Guomin Wu", "Qinyue Zheng", "Zhigang Yang"], "year": 2025, "venue": "Transportation Research Part F: Traffic Psychology and Behaviour", "doi": "10.1016/j.trf.2025.02.027", "url": "https://doi.org/10.1016/j.trf.2025.02.027", "citations": 8, "source": "crossref", "domain_tags": ["automotive", "mechanical"], "key_finding": "Aktif sürüş davranışının araç içi ısıl algıyı ve EEG yanıtlarını doğrudan modüle ettiğini gösterir.", "limitations": "Eşzamanlı fNIRS veya SAE L3–L5 pasif otonom mod karşılaştırması içermez."}, {"id": "P10", "title": "State-of-the-art thermal comfort models for car cabin Environment", "authors": ["Bingqian Chen", "Yubo Lian", "Longhui Xu", "Zhipeng Deng", "Feng Zhao", "Huilin Zhang", "Sumei Liu"], "year": 2024, "venue": "Building and Environment", "doi": "10.1016/j.buildenv.2024.111825", "url": "https://doi.org/10.1016/j.buildenv.2024.111825", "citations": 67, "source": "crossref", "domain_tags": ["automotive", "mechanical"], "key_finding": "Geçişken araç kabininde PMV/PPD, ASHRAE 55 ve ISO 14505'ten kişiselleştirilmiş ML HVAC modellerine geçişi derler.", "limitations": "Kortikal nörogörüntüleme (EEG/fNIRS) boru hatlarını sınırlı derinlikte değerlendirir."}, {"id": "P11", "title": "Temporal Convolutional Network-Enhanced Real-Time Implicit Emotion Recognition with an Innovative Wearable fNIRS-EEG Dual-Modal System", "authors": ["Jiafa Chen", "Kaiwei Yu", "Fei Wang", "Zhengxian Zhou", "Yifei Bi", "Songlin Zhuang", "Dawei Zhang"], "year": 2024, "venue": "Electronics", "doi": "10.3390/electronics13071310", "url": "https://doi.org/10.3390/electronics13071310", "citations": 39, "source": "crossref", "domain_tags": ["eee", "mechatronics"], "key_finding": "24 fNIRS + 16 EEG kanallı giyilebilir cihaz ve TC-ResNet (TCN) ile gerçek zamanlı örtük duygu tanıma sunar.", "limitations": "Sürüş stresi/öfke veya kabin iklimi yerine genel duygu uyaranlarıyla doğrulanmıştır."}, {"id": "P12", "title": "Validation of a Light EEG-Based Measure for Real-Time Stress Monitoring during Realistic Driving", "authors": ["Nicolina Sciaraffa", "Gianluca Di Flumeri", "Daniele Germano", "Andrea Giorgi", "Antonio Di Florio", "Gianluca Borghini", "Alessia Vozzi", "Vincenzo Ronca"], "year": 2022, "venue": "Brain Sciences", "doi": "10.3390/brainsci12030304", "url": "https://doi.org/10.3390/brainsci12030304", "citations": 64, "source": "crossref", "domain_tags": ["automotive", "mechatronics", "eee"], "key_finding": "Simüle sürüşte (N=20) yalnızca 2 ıslak EEG sensörüyle kalibrasyonsuz gerçek zamanlı stres takibini doğrular.", "limitations": "Kuru/kapasitif donanım, fNIRS ve ısıl ortak değişkenler yoktur."}, {"id": "P13", "title": "Cross-Subject Emotion Recognition Brain–Computer Interface Based on fNIRS and DBJNet", "authors": ["Xiaopeng Si", "Huang He", "Jiayue Yu", "Dong Ming"], "year": 2023, "venue": "Cyborg and Bionic Systems", "doi": "10.34133/cbsystems.0045", "url": "https://doi.org/10.34133/cbsystems.0045", "citations": 74, "source": "crossref", "domain_tags": ["eee", "mechatronics"], "key_finding": "Video uyarımlı fNIRS duygu veritabanı ve kişiler-arası genelleme için DBJNet mimarisini önerir.", "limitations": "Oturur video; araç hareket/güneş ışığı gürültüsü veya EEG füzyonu yoktur."}, {"id": "P14", "title": "Role of machine learning and deep learning techniques in EEG-based BCI emotion recognition system: a review", "authors": ["Priyadarsini Samal", "Mohammad Farukh Hashmi"], "year": 2024, "venue": "Artificial Intelligence Review", "doi": "10.1007/s10462-023-10690-2", "url": "https://doi.org/10.1007/s10462-023-10690-2", "citations": 170, "source": "crossref", "domain_tags": ["eee", "mechatronics"], "key_finding": "EEG tabanlı BCI duygu tanımada ML/DL mimarilerini derler; nöral sinyallerin maskelemeye direncini vurgular.", "limitations": "Ağırlıklı laboratuvar veri setleri; ekolojik geçerli araç içi veri setleri sınırlıdır."}, {"id": "P15", "title": "Using fNIRS to Verify Trust in Highly Automated Driving", "authors": ["Jaume R. Perello-March", "Christopher G. Burns", "Roger Woodman", "Mark T. Elliott", "Stewart A. Birrell"], "year": 2023, "venue": "IEEE Transactions on Intelligent Transportation Systems", "doi": "10.1109/tits.2022.3211089", "url": "https://doi.org/10.1109/tits.2022.3211089", "citations": 38, "source": "crossref", "domain_tags": ["automotive", "mechatronics"], "key_finding": "Yüksek otonom sürüşte otomasyona güvenin iki ilişkili kortikal hemodinamik mekanizmasını fNIRS ile doğrular.", "limitations": "Gerçek zamanlı ML sınıflandırması, EEG ve kabin çevre değişkenleri içermez."}, {"id": "P16", "title": "Safety Decision-Making for Autonomous Vehicles Integrating Passenger Physiological States by fNIRS", "authors": ["Xiaofei Zhang", "Haoyi Zheng", "Jun Li", "Zongsheng Xie", "Huamu Sun", "Hong Wang"], "year": 2025, "venue": "Cyborg and Bionic Systems", "doi": "10.34133/cbsystems.0205", "url": "https://doi.org/10.34133/cbsystems.0205", "citations": 22, "source": "crossref", "domain_tags": ["automotive", "mechatronics", "eee"], "key_finding": "Yolcu fNIRS fizyolojik durumlarını otonom araç güvenlik karar döngüsüne kapalı çevrim entegre eder.", "limitations": "Eşzamanlı EEG ve ısıl konfor durumları karar döngüsüne dahil edilmemiştir."}, {"id": "P17", "title": "Understanding Mental States in Active and Autonomous Driving with EEG", "authors": ["Prithila Angkan", "Paul C. Hungler", "Ali Etemad"], "year": 2025, "venue": "arXiv (Hakemsiz Ön-Baskı)", "doi": "10.48550/arXiv.2512.09190", "url": "https://doi.org/10.48550/arXiv.2512.09190", "citations": 0, "source": "openalex", "domain_tags": ["automotive", "eee"], "key_finding": "N=31 katılımcı ve 3 karmaşıklık düzeyinde aktif vs. otonom sürüşü EEG (yük, yorgunluk, valence, arousal) ile karşılaştırır.", "limitations": "Henüz hakemli değil (arXiv ön-baskı); fNIRS ve ısıl konfor değişkenleri yoktur."}, {"id": "P18", "title": "Multimodal signatures of takeover readiness under varying hazard and cognitive load conditions", "authors": ["Shiva Azimi", "Yasaman Hakiminejad", "Luis Gomero", "Elizabeth Pantesco", "Irene P. Kan", "Meltem Izzetoglu", "Arash Tavakoli"], "year": 2027, "venue": "Accident Analysis & Prevention (çevrimiçi 2026)", "doi": "10.1016/j.aap.2026.108911", "url": "https://doi.org/10.1016/j.aap.2026.108911", "citations": 0, "source": "crossref", "domain_tags": ["automotive", "mechatronics"], "key_finding": "Pasif izleme, NDRT ve tehlike bağlamında devralma hazırlığının çok-modlu imzalarını inceler.", "limitations": "Çok yeni çalışma; dışsal tekrarlama ve açık yol SAE L3 doğrulaması sınırlıdır."}, {"id": "P19", "title": "Multimodal fNIRS–EEG sensor fusion: Review of data-driven methods and perspective for naturalistic brain imaging", "authors": ["Tomás Codina", "Benjamin Blankertz", "Alexander von Lühmann"], "year": 2025, "venue": "Imaging Neuroscience", "doi": "10.1162/imag.a.974", "url": "https://doi.org/10.1162/imag.a.974", "citations": 31, "source": "crossref", "domain_tags": ["eee", "mechatronics"], "key_finding": "Doğal beyin görüntülemesi için veri güdümlü (denetimsiz simetrik) fNIRS-EEG füzyon yöntemlerini kıyaslar.", "limitations": "Otomotiv kabin artefaktları, EV EMI ve gömülü ECU gerçek zamanlı kısıtlarını kapsamaz."}, {"id": "P20", "title": "EF-Net: Mental State Recognition by Analyzing Multimodal EEG-fNIRS via CNN", "authors": ["Aniqa Arif", "Yihe Wang", "Rui Yin", "Xiang Zhang", "Ahmed Helmy"], "year": 2024, "venue": "Sensors", "doi": "10.3390/s24061889", "url": "https://doi.org/10.3390/s24061889", "citations": 70, "source": "crossref", "domain_tags": ["eee", "mechatronics"], "key_finding": "Kişiden bağımsız (subject-independent) zihinsel durum tanıma için hibrit EEG-fNIRS EF-Net CNN sunar.", "limitations": "Çevrimdışı kıyaslama verisi; eksik-modalite veya hareket bozulmalı sürüş yoktur."}, {"id": "P21", "title": "Wireless ear EEG to monitor drowsiness", "authors": ["Ryan Kaveh", "Carolyn Schwendeman", "Leslie Pu", "Ana C. Arias", "Rikky Muller"], "year": 2024, "venue": "Nature Communications", "doi": "10.1038/s41467-024-48682-7", "url": "https://doi.org/10.1038/s41467-024-48682-7", "citations": 100, "source": "crossref", "domain_tags": ["eee", "mechatronics", "automotive"], "key_finding": "35 saatlik kayıtta kuru elektrotlu kablosuz kulak içi EEG (ear-EEG) ile uyuklama takibini kanıtlar.", "limitations": "Çevrimdışı sınıflandırma; fNIRS ve yüksek genlikli EV titreşim/EMI dayanımı yoktur."}, {"id": "P22", "title": "Signal Quality Comparison of Wireless Dry and Wired Wet EEG Systems in Driving Conditions", "authors": ["Seonghyeon Kim", "Jaesik Yang", "Chung-Un Kim", "Chang-Hwan Im", "M. Ercan Altinsoy"], "year": 2025, "venue": "Transactions of the Korean Society for Noise and Vibration Engineering", "doi": "10.5050/ksnve.2025.35.3.253", "url": "https://doi.org/10.5050/ksnve.2025.35.3.253", "citations": 1, "source": "crossref", "domain_tags": ["automotive", "mechanical", "eee"], "key_finding": "Elektrikli araçta 4 gerçek yol senaryosunda kablosuz kuru vs. kablolu ıslak aktif EEG sinyal kalitesini karşılaştırır.", "limitations": "Yalnızca EEG; fNIRS veya CISPR 25 spektrum ölçümü içermez."}, {"id": "P23", "title": "Effects of temperature and lighting on drivers’ neural responses: Evidence from EEG and fNIRS during simulated driving", "authors": ["Chao Wang", "Yao Xiao", "Xiaojun Cheng", "Yingzi Lin", "Erin Solovey", "John Elson", "Shichao Liu"], "year": 2026, "venue": "SSRN (Hakemsiz Ön-Baskı)", "doi": "10.2139/ssrn.7518013", "url": "https://doi.org/10.2139/ssrn.7518013", "citations": 0, "source": "crossref", "domain_tags": ["automotive", "mechanical", "eee"], "key_finding": "S1: Simüle sürüşte sıcaklık ve aydınlatma etkisini EEG+fNIRS ile birlikte inceleyen nadir ön-baskı.", "limitations": "Henüz hakemli değil (SSRN ön-baskı); kapalı çevrim ML HVAC/kontrol yoktur."}, {"id": "P24", "title": "Deciphering neural signatures of thermal perception: A fine-grained Electroencephalogram (EEG) analysis approach", "authors": ["Arash Pourghorban", "Victor W-C Chang", "Jin Zhou"], "year": 2025, "venue": "Measurement", "doi": "10.1016/j.measurement.2025.117378", "url": "https://doi.org/10.1016/j.measurement.2025.117378", "citations": 6, "source": "crossref", "domain_tags": ["mechanical", "eee"], "key_finding": "S2: İç ortam ısıl algısının ince taneli EEG nöral imzalarını analiz eder.", "limitations": "Araç kabini dışı iç ortam odaklıdır; fNIRS ve sürüş yükü yoktur."}, {"id": "P25", "title": "Feature Alignment in Cross-Modal Transformers for Robust Multimodal Neuroimaging Classification: An EEG–fMRI and EEG–fNIRS Study", "authors": ["Mohammad Hosseini", "Cheol-Hong Min"], "year": 2026, "venue": "IEEE Access", "doi": "10.1109/access.2026.3758481", "url": "https://doi.org/10.1109/access.2026.3758481", "citations": 0, "source": "crossref", "domain_tags": ["eee", "mechatronics"], "key_finding": "S4: EEG-fMRI ve EEG-fNIRS için çapraz-modal Transformer öznitelik hizalamasını önerir.", "limitations": "Araç içi doğrulama ve gömülü ECU nicemleme/gecikme testi yoktur."}, {"id": "P26", "title": "Hybrid Integrated Wearable Patch for Brain EEG-fNIRS Monitoring", "authors": ["Boyu Li", "Mingjie Li", "Jie Xia", "Hao Jin", "Shurong Dong", "Jikui Luo"], "year": 2024, "venue": "Sensors", "doi": "10.3390/s24154847", "url": "https://doi.org/10.3390/s24154847", "citations": 19, "source": "crossref", "domain_tags": ["eee", "mechatronics"], "key_finding": "S5: Eş-konumlu senkronize yüzey EEG ve derin serebral fNIRS hibrit giyilebilir yamasını geliştirir.", "limitations": "Uzun süreli araç kabini güneş IR, ter ve titreşim testleri yoktur."}, {"id": "P27", "title": "A Comprehensive Review of Unobtrusive Biosensing in Intelligent Vehicles: Sensors, Algorithms, and Integration Challenges", "authors": ["Shiva Maleki Varnosfaderani", "Mohd. Rizwan Shaikh", "Mohamad Forouzanfar"], "year": 2025, "venue": "Bioengineering", "doi": "10.3390/bioengineering12060669", "url": "https://doi.org/10.3390/bioengineering12060669", "citations": 13, "source": "crossref", "domain_tags": ["automotive", "mechatronics", "eee", "mechanical"], "key_finding": "S6: Akıllı araçlarda göze batmayan biyo-algılama sensörleri, algoritmaları ve entegrasyon zorluklarını derler.", "limitations": "Geniş fizyolojik kapsamlı olup devre düzeyinde hibrit EEG-fNIRS EMC/optik paketlemesine derinlemesine inmez."}, {"id": "P28", "title": "Effects of cabin thermal conditions and road type on driver workload and performance: A driving simulator study", "authors": ["Biao Lu", "Xinyue Liu", "Pengfei Zhang", "Yandan Lin", "Minzhi Xie", "Chengming Chen"], "year": 2026, "venue": "Traffic Injury Prevention", "doi": "10.1080/15389588.2026.2682437", "url": "https://doi.org/10.1080/15389588.2026.2682437", "citations": 0, "source": "openalex", "domain_tags": ["automotive", "mechanical"], "key_finding": "Ters-arama bulgusu: Kabin ısıl koşulları ve yol tipinin EEG kaynaklı sürücü iş yükü ve performansına etkisini inceler.", "limitations": "Yalnızca simüle manuel sürüş EEG; fNIRS, duygu ayrıştırma ve SAE L3–L5 otonom mod yoktur."}], "patents": [{"patent_id": "US11279204B2", "title": "Vehicle and method for controlling the same", "assignees": ["Hyundai Motor Co", "Kia Motors Corp"], "inventors": ["Seok-Young Youn", "Jimin Han", "Jia Lee", "Kye Yoon Kim", "Seunghyun Woo"], "year": 2019, "status": "Active", "cpc_codes": ["B60H1/00642", "B60H1/00735", "B60H1/00814"], "url": "https://patents.google.com/patent/US11279204B2/en", "core_claim": "İstem 1 geniş biyo-sinyal sensörü + kamera içerir (EEG tarifnamede geçer); HVAC hava akış modunu olumlu duyguya göre kilitler.", "technical_approach": "Döngüsel HVAC akışı değiştirerek duygu geri bildirimi en yüksek modu seçer."}, {"patent_id": "CN219903983U", "title": "Vehicle sleep assisting system and vehicle", "assignees": ["Beijing Electric Vehicle Co Ltd"], "inventors": [], "year": 2023, "status": "Active", "cpc_codes": [], "url": "https://patents.google.com/patent/CN219903983U/en", "core_claim": "Çin faydalı modeli (esas incelemesiz tescil): 2 kanallı kablosuz EEG'yi klima sirkülasyonu ve koltuk/ışık kontrolüne bağlar.", "technical_approach": "Hafif kablosuz EEG geri beslemesiyle uyku destekli kabin ortamı oluşturur."}, {"patent_id": "CN121543017A", "title": "A Sleep Thermal Comfort Adaptive Regulation Method Based on EEG Neurofeedback", "assignees": ["Hainan Medical University"], "inventors": [], "year": 2025, "status": "Pending", "cpc_codes": ["A61B5/4806", "A61B5/369", "A61B5/7235"], "url": "https://patents.google.com/patent/CN121543017A/en", "core_claim": "FP1/FP2/FPz alın EEG'sinden NTx indeksi ve LSTM ile TSV tahmini yaparak kapalı çevrim HVAC kontrolü (araç dışı önceki teknik).", "technical_approach": "Uyku odaklı alın EEG-LSTM ısıl konfor regülasyonu."}, {"patent_id": "US11511598B2", "title": "Apparatus and method for controlling air conditioning of vehicle", "assignees": ["LG Electronics Inc"], "inventors": ["Ji Chan Maeng", "Tae Hyun Kim", "Beom Oh Kim"], "year": 2019, "status": "Active", "cpc_codes": ["B60H1/00642", "A61B5/01"], "url": "https://patents.google.com/patent/US11511598B2/en", "core_claim": "Termal kamera cilt sıcaklığı ve CNN/RNN/DBN ile çok bölgeli kabin HVAC kontrolü (EEG/fNIRS yok).", "technical_approach": "Mevcut otomotiv kamera-termal ML hakimiyetini temsil eder."}, {"patent_id": "US20240400114A1", "title": "Brainwave analysis for transfer of control in semi-autonomous vehicles", "assignees": ["Toyota Motor Corp", "TEMNA"], "inventors": ["Raymond P. Viviano"], "year": 2023, "status": "Pending", "cpc_codes": ["B60W60/005", "A61B5/16", "A61B5/18"], "url": "https://patents.google.com/patent/US20240400114A1/en", "core_claim": "Tehlike algılama + göz takibi + EEG ile sürücünün tehlikeyi kavramasına göre manuel/otonom devir kontrolü.", "technical_approach": "Kavrama başarısızlığında otonom kontrolü koruyan veya devralan AHDAS mimarisi."}, {"patent_id": "US20210153792A1", "title": "System and method for determining the perceptual load and the level of stimulus perception of a human brain", "assignees": ["Toyota Motor Europe NV SA", "UCL Business Ltd"], "inventors": ["Jonas Ambeck-Madsen", "Nilli Lavie", "Merit Bruckmaier", "Ilias Tachtsidis"], "year": 2018, "status": "Granted (A1 kodu — B-serisi teyit edilmeli)", "cpc_codes": ["A61B5/1455", "A61B5/16", "A61B5/18"], "url": "https://patents.google.com/patent/US20210153792A1/en", "core_claim": "Geniş bant oksipital fNIRS (650–900 nm) ile algısal yük ölçerek otonom NDRT ve TOR tasarımını hedefler.", "technical_approach": "Beyin metabolik aktivitesiyle algısal yük/uyaran algısını kestiren optik sistem."}, {"patent_id": "CN121716717A", "title": "Method and system for identifying brain-controlled vehicle intention of driver based on neural mechanism guidance", "assignees": ["Jilin University"], "inventors": [], "year": 2026, "status": "Pending", "cpc_codes": [], "url": "https://patents.google.com/patent/CN121716717A/en", "core_claim": "Çevrimdışı EEG kaynak lokalizasyonu rehberliğinde seyrek fNIRS (750–850 nm, HbO/HbR) + PyTorch DL sürüş niyeti sınıflandırma.", "technical_approach": "Çalışma zamanında hareket/EMI dirençli fNIRS ile motor imgelem çözümü."}, {"patent_id": "US12662134B2", "title": "Driver assistance system and method using electroencephalogram", "assignees": ["Hyundai Mobis Co Ltd"], "inventors": ["Jong Ho Hwang"], "year": 2023, "status": "Active", "cpc_codes": ["B60W40/08", "A61B5/18", "A61B5/24"], "url": "https://patents.google.com/patent/US12662134B2/en", "core_claim": "EEG normallik kontrolünü araç hız/sürüş modu CAN sinyalleriyle bağlamsallaştırarak yanlış uyarıları bastırır.", "technical_approach": "Araç modu/hız penceresiyle şartlandırılmış ADAS EEG işleme."}, {"patent_id": "US10867218B2", "title": "Biometric sensor fusion to classify vehicle passenger state", "assignees": ["Lear Corp"], "inventors": ["David Gallagher", "Francesco Migneco", "Arjun Yetukuri"], "year": 2018, "status": "Active", "cpc_codes": ["G06V40/20", "A61B5/165", "A61B5/0205"], "url": "https://patents.google.com/patent/US10867218B2/en", "core_claim": "Bağımlı İstem 2 (İstem 1 ile birlikte): çift-yollu sinir ağında 1. kol EEG/EDP, 2. kol NIRS/fNIRS -> valence-arousal vektörü.", "technical_approach": "Kabin karşı önlemleri ve L1–L2 geçişleri için güven-ağırlıklı çok-modlu ağ."}, {"patent_id": "US12612075B2", "title": "Determining emotional state of a vehicle occupant", "assignees": ["GM Global Technology Operations LLC"], "inventors": ["Gina Notaro", "Mia Levy", "Evelyn Kim"], "year": 2024, "status": "Active", "cpc_codes": ["B60W60/001", "G06V20/59", "A61B5/00"], "url": "https://patents.google.com/patent/US12612075B2/en", "core_claim": "Kişilik profiline göre ML modeli seçerek fNIRS, termal kamera ve göz takibiyle duygu tahmini -> AV sürüş uyarlama.", "technical_approach": "Kişiselleştirilmiş otonom sürüş davranışı adaptasyonu."}, {"patent_id": "CN121167647A", "title": "Multi-mode feature fusion-based driver emotion recognition method and system", "assignees": ["UESTC Zhongshan Institute"], "inventors": [], "year": 2025, "status": "Pending", "cpc_codes": [], "url": "https://patents.google.com/patent/CN121167647A/en", "core_claim": "Özet/tarifname kaynaklı: Yüz + konuşma + EEGNet özniteliklerini Transformer çapraz-modal füzyonunda birleştirir.", "technical_approach": "Hafif EEGNet kodlayıcılı çok-modlu sürücü duygu tanıma."}, {"patent_id": "CN120381272B", "title": "Method and system for psychological monitoring of driver based on electroencephalogram signals", "assignees": ["Jiangxi University of Technology"], "inventors": [], "year": 2025, "status": "Active", "cpc_codes": ["G06F18/241", "A61B5/165", "A61B5/18"], "url": "https://patents.google.com/patent/CN120381272B/en", "core_claim": "Özet kaynaklı: Çok kanallı EEG SVM + adaptif eşikle kademeli uyarıdan zorunlu devralmaya geçiş.", "technical_approach": "Kayan pencere eşiğiyle parazit bastırmalı ADAS eskalasyonu."}, {"patent_id": "US12446811B2", "title": "Biosignal integration with vehicles and movement", "assignees": ["Neurovigil Inc"], "inventors": ["Philip Low"], "year": 2024, "status": "Active", "cpc_codes": ["A61B5/165", "A61B5/18", "A61B5/251"], "url": "https://patents.google.com/patent/US12446811B2/en", "core_claim": "Koltuk/başlık temassız kapasitif EEG/EOG/EMG elektrot kümeleriyle uyanıklık, stres ve mikro-uyku tahmini.", "technical_approach": "Konturlu başlık içi kablosuz kapasitif algılama."}, {"patent_id": "US11733775B2", "title": "Convenient device control apparatus for vehicle and method thereof", "assignees": ["Hyundai Motor Co", "Kia Motors Corp"], "inventors": ["Dae Yun An", "Eung Hwan Kim"], "year": 2019, "status": "Active", "cpc_codes": ["G06F3/015", "B60R16/037"], "url": "https://patents.google.com/patent/US11733775B2/en", "core_claim": "Başlık oksipital EEG sensörleriyle çok frekanslı kabin LED SSVEP yanıtlarını çözüp konfor cihazı kontrol eder.", "technical_approach": "Eller-serbest kabin içi aktif SSVEP arayüzü."}, {"patent_id": "US11091168B2", "title": "Autonomous driving support systems including vehicle headrest monitoring devices", "assignees": ["TEMNA"], "inventors": ["Chungchih Chou", "Paul Schmalenberg"], "year": 2019, "status": "Active", "cpc_codes": ["B60W50/0098", "A61B5/163", "A61B5/242"], "url": "https://patents.google.com/patent/US11091168B2/en", "core_claim": "Başlık temassız EEG/MEG sensörünü kafa pozisyon sensörüyle kalibre ederek hareket gürültüsünü telafi eder.", "technical_approach": "Konum-kalibreli beyin dalgası haritası ile otonom destek."}, {"patent_id": "US12358370B2", "title": "Closed-loop real time SSVEP-based heads-up display to control in vehicle features using deep learning", "assignees": ["TEMNA", "UConn Health"], "inventors": ["Hossein Hamidi Shishavan", "Insoo Kim"], "year": 2022, "status": "Active", "cpc_codes": ["B60R1/00", "A61B5/369", "A61B5/725"], "url": "https://patents.google.com/patent/US12358370B2/en", "core_claim": "Ön cam HUD ikonları FFT-EEG SSVEP sinyallerini derin öğrenmeyle çözüp gözler yoldayken kontrol sağlar.", "technical_approach": "Kapalı çevrim derin öğrenmeli HUD-BCI."}, {"patent_id": "EP4651800A1", "title": "Method for assessing a vital parameter of a passenger, system and motor vehicle", "assignees": ["Audi AG"], "inventors": [], "year": 2023, "status": "Pending", "cpc_codes": ["B60R16/037", "A61B5/1118"], "url": "https://patents.google.com/patent/EP4651800A1/en", "core_claim": "Başlık EEG/vital verilerini kabin kamerası yolcu aktivite sınıfıyla çapraz doğrular.", "technical_approach": "Kamera-bağlam doğrulamalı kabin vital izleme."}, {"patent_id": "US11813060B2", "title": "System and method for biometric evoked response monitoring and feedback", "assignees": ["Lear Corp"], "inventors": [], "year": 2020, "status": "Active", "cpc_codes": ["A61B5/18", "A61B5/369"], "url": "https://patents.google.com/patent/US11813060B2/en", "core_claim": "Temassız EEG uyarılmış potansiyelleriyle (SEP) uyarı yükseltme geri bildirimi.", "technical_approach": "Algılanmayan uyarıyı tespit eden kapalı çevrim HMI."}, {"patent_id": "US20240227823A9", "title": "Emotional state assessment with dynamic use of physiological sensor responses", "assignees": ["GM Global Technology Operations LLC"], "inventors": [], "year": 2022, "status": "Abandoned", "cpc_codes": ["A61B5/165", "B60W50/0098"], "url": "https://patents.google.com/patent/US20240227823A9/en", "core_claim": "Terk edilmiş (devam ailesi olabilir/önceki teknik): EEG/fNIRS/GSR/PPG/termal üzerinde SHAP dinamik sensör seçimi + LSTM.", "technical_approach": "Eksik-modalite dayanımlı duygu/stres kestirim konsepti."}, {"patent_id": "CN121411527A", "title": "A brain-computer interface personalized local temperature control system and method", "assignees": ["Zhejiang Sci-Tech University"], "inventors": [], "year": 2025, "status": "Withdrawn", "cpc_codes": [], "url": "https://patents.google.com/patent/CN121411527A/en", "core_claim": "Geri çekilmiş (önceki teknik): EEG + HRV + cilt sıcaklığı sinir ağıyla yerel ısıtma/havalandırma.", "technical_approach": "Kişiselleştirilmiş mikro-iklim BCI kontrol denemesi."}, {"patent_id": "WO2021216232A1", "title": "Machine learning algorithm for controlling thermal comfort", "assignees": ["Gentherm Inc"], "inventors": [], "year": 2021, "status": "Ceased (yalnızca PCT fazı)", "cpc_codes": ["B60H1/00642", "G06N20/20"], "url": "https://patents.google.com/patent/WO2021216232A1/en", "core_claim": "PCT fazı kapanmış (ulusal fazlar aktif olabilir): Koltuk mikro-iklimi için RF/LightGBM/NN (EEG/fNIRS yok).", "technical_approach": "Topluluk öğrenmeli koltuk iklim kontrolü."}, {"patent_id": "DE102016123159A1", "title": "Apparatus and method for detecting a driver condition based on biometric signals of the driver", "assignees": ["Hyundai Motor Co", "Kia Motors Corp", "GIST"], "inventors": [], "year": 2016, "status": "Pending", "cpc_codes": ["A61B5/18", "A61B5/026"], "url": "https://patents.google.com/patent/DE102016123159A1/en", "core_claim": "Öncü teknik: EEG + ECG + fNIRS (800–1300 nm) füzyonuyla sürücü yorgunluk sınıflandırması.", "technical_approach": "İlk dönem hibrit çok-modlu biyometrik yorgunluk sistemi."}], "nodes": [{"id": "n_central", "label": "Kabin İçi EEG-fNIRS ve ML", "category": "central", "engineering_domains": ["automotive", "mechatronics", "eee", "mechanical"], "maturity": "emerging", "paper_count": 28, "patent_count": 22, "summary": "Otonom ve sürücülü araçlarda EEG+fNIRS ile ısı, duygu ve davranış analizi."}, {"id": "n_thermal", "label": "Isı Konforu ve HVAC", "category": "subtopic", "engineering_domains": ["mechanical", "automotive", "eee"], "maturity": "under_explored", "paper_count": 8, "patent_count": 5, "summary": "Kararlı PMV'den geçişken ISO 14505 nöro-HVAC kontrolüne geçiş."}, {"id": "n_emotion", "label": "Kabin İçi Duygu Durumu", "category": "subtopic", "engineering_domains": ["eee", "mechatronics", "automotive"], "maturity": "emerging", "paper_count": 6, "patent_count": 6, "summary": "Bilinçli maskelemeye dirençli örtük stres ve valence-arousal izleme."}, {"id": "n_behavior", "label": "Otonom Devralma ve Davranış", "category": "subtopic", "engineering_domains": ["automotive", "mechatronics"], "maturity": "emerging", "paper_count": 7, "patent_count": 5, "summary": "İş yükü, otomasyona güven, risk algısı ve L3 devralma hazırlığı."}, {"id": "n_hardware", "label": "Hibrit EEG-fNIRS Donanımı", "category": "subtopic", "engineering_domains": ["eee", "mechatronics", "mechanical"], "maturity": "emerging", "paper_count": 5, "patent_count": 5, "summary": "Kuru ear-EEG, başlık kapasitif sensör ve eş-konumlu fNIRS yamaları."}, {"id": "n_modes", "label": "Sürücülü vs Otonom Farkları", "category": "subtopic", "engineering_domains": ["automotive", "mechatronics"], "maturity": "under_explored", "paper_count": 4, "patent_count": 4, "summary": "Aktif L0-L2 ile pasif L3-L5 modları arası görev ve algı kayması."}, {"id": "m_fusion", "label": "Çok-Modlu Derin Füzyon", "category": "method", "engineering_domains": ["eee", "mechatronics"], "maturity": "well_studied", "paper_count": 7, "patent_count": 3, "summary": "GCN, EF-Net, TC-ResNet ve çapraz-modal Transformer füzyon yöntemleri."}, {"id": "m_domain", "label": "Kişiler-Arası Alan Uyarlama", "category": "method", "engineering_domains": ["eee", "mechatronics"], "maturity": "emerging", "paper_count": 4, "patent_count": 2, "summary": "DBJNet, EF-Net, kalibrasyonsuz stres ve kişilik-koşullu model seçimi."}, {"id": "m_artifact", "label": "Artefakt ve Optik Telafi", "category": "method", "engineering_domains": ["eee", "mechanical", "mechatronics"], "maturity": "under_explored", "paper_count": 4, "patent_count": 2, "summary": "Kısa-mesafe optot, lock-in modülasyon ve baş pozisyon kalibrasyonu."}, {"id": "m_confound", "label": "Karıştırıcı Ayrıştırma MTL", "category": "method", "engineering_domains": ["eee", "automotive", "mechanical"], "maturity": "white_space", "paper_count": 1, "patent_count": 0, "summary": "Isıl rahatsızlık, stres ve iş yükünü çok-görevli öğrenmeyle ayrıştırma."}, {"id": "a_tor", "label": "Otonom L3-L5 Devralma", "category": "application", "engineering_domains": ["automotive", "mechatronics"], "maturity": "emerging", "paper_count": 5, "patent_count": 4, "summary": "NDRT, TOR zamanlaması ve kapalı çevrim yolcu güvenliği kararları."}, {"id": "a_hvac", "label": "Kişisel EV İklimlendirme", "category": "application", "engineering_domains": ["mechanical", "automotive"], "maturity": "under_explored", "paper_count": 3, "patent_count": 4, "summary": "Enerji-duyarlı yerel koltuk/kabin hava akışı optimizasyonu."}, {"id": "a_dms", "label": "Adaptif HMI ve DMS/OMS", "category": "application", "engineering_domains": ["automotive", "mechatronics", "eee"], "maturity": "emerging", "paper_count": 4, "patent_count": 6, "summary": "Euro NCAP 2026+, SSVEP HUD ve kamera-CAN çapraz doğrulaması."}, {"id": "p_hvac", "label": "OEM Biyometrik HVAC Patentleri", "category": "patent_cluster", "engineering_domains": ["automotive", "mechanical"], "maturity": "patent_heavy", "paper_count": 1, "patent_count": 5, "summary": "Hyundai/Kia, LG, Beijing EV, Gentherm ve Hainan HVAC patentleri."}, {"id": "p_headrest", "label": "Başlık-Koltuk EEG Patentleri", "category": "patent_cluster", "engineering_domains": ["mechatronics", "eee", "automotive"], "maturity": "patent_heavy", "paper_count": 1, "patent_count": 6, "summary": "Neurovigil, Toyota, Hyundai/Kia, Audi ve Lear başlık/koltuk IP'si."}, {"id": "p_auto", "label": "Otonom Sürücü Durumu Patentleri", "category": "patent_cluster", "engineering_domains": ["automotive", "eee"], "maturity": "patent_heavy", "paper_count": 2, "patent_count": 8, "summary": "Toyota/UCL, Lear PAT9, GM PAT10, Hyundai Mobis ve Çin üniversiteleri."}, {"id": "g_1", "label": "Isı-Duygu-Mod Ayrıştırma Açığı", "category": "research_gap", "engineering_domains": ["automotive", "mechanical", "eee", "mechatronics"], "maturity": "white_space", "paper_count": 1, "patent_count": 0, "summary": "NARROWED_GAP (4.50): Geçişken kabinde kapalı çevrim EEG+fNIRS MTL."}, {"id": "g_2", "label": "EV EMC ve SOTIF Test Açığı", "category": "research_gap", "engineering_domains": ["eee", "automotive", "mechanical"], "maturity": "white_space", "paper_count": 1, "patent_count": 0, "summary": "CONFIRMED_GAP (4.35): CISPR 25/ISO 11452, güneş NIR ve SOTIF saha."}, {"id": "g_3", "label": "Güven-Kalibreli TOR Açığı", "category": "research_gap", "engineering_domains": ["automotive", "mechatronics"], "maturity": "under_explored", "paper_count": 2, "patent_count": 2, "summary": "NARROWED_GAP (4.10): Akademide açık kapalı çevrim L3 TOR mimarisi."}, {"id": "g_4", "label": "Eksik-Modalite ECU Açığı", "category": "research_gap", "engineering_domains": ["eee", "mechatronics"], "maturity": "white_space", "paper_count": 1, "patent_count": 1, "summary": "CONFIRMED_GAP (4.00): Modalite düşürme + gömülü ECU nicemleme."}, {"id": "g_5", "label": "Güneş-Dirençli Başlık Sensörü", "category": "research_gap", "engineering_domains": ["mechanical", "eee", "mechatronics"], "maturity": "white_space", "paper_count": 1, "patent_count": 2, "summary": "NARROWED_GAP (3.90): Kuru EEG + kısa-mesafe lock-in seyrek fNIRS."}, {"id": "g_6", "label": "Taşıt Tutması-HVAC Eş-Kontrol", "category": "research_gap", "engineering_domains": ["automotive", "mechanical", "mechatronics"], "maturity": "white_space", "paper_count": 1, "patent_count": 0, "summary": "CONFIRMED_GAP (3.75): L3-L5 hareket planlama ve yerel HVAC ortak kontrolü."}], "edges": [{"source": "n_thermal", "target": "n_central", "relation": "subtopic_of", "label": "ısı ekseni", "strength": 0.9}, {"source": "n_emotion", "target": "n_central", "relation": "subtopic_of", "label": "duygu ekseni", "strength": 0.9}, {"source": "n_behavior", "target": "n_central", "relation": "subtopic_of", "label": "davranış ekseni", "strength": 0.9}, {"source": "n_hardware", "target": "n_central", "relation": "subtopic_of", "label": "donanım ekseni", "strength": 0.8}, {"source": "n_modes", "target": "n_central", "relation": "subtopic_of", "label": "L0-L2 vs L3-L5", "strength": 0.8}, {"source": "n_central", "target": "m_fusion", "relation": "uses_method", "label": "GCN/TCN/Transf.", "strength": 0.9}, {"source": "n_emotion", "target": "m_domain", "relation": "uses_method", "label": "DBJNet/EF-Net", "strength": 0.75}, {"source": "n_hardware", "target": "m_artifact", "relation": "uses_method", "label": "optik/hareket", "strength": 0.8}, {"source": "n_thermal", "target": "n_emotion", "relation": "bridges_to", "label": "karıştırıcı örtüşme", "strength": 0.7}, {"source": "n_modes", "target": "n_thermal", "relation": "bridges_to", "label": "aktif sürüş etkisi", "strength": 0.7}, {"source": "n_behavior", "target": "a_tor", "relation": "bridges_to", "label": "TOR hazırlığı", "strength": 0.85}, {"source": "n_thermal", "target": "a_hvac", "relation": "bridges_to", "label": "kişisel HVAC", "strength": 0.8}, {"source": "n_emotion", "target": "a_dms", "relation": "bridges_to", "label": "DMS/OMS füzyon", "strength": 0.75}, {"source": "n_hardware", "target": "a_dms", "relation": "bridges_to", "label": "göze batmayan", "strength": 0.7}, {"source": "n_thermal", "target": "p_hvac", "relation": "patented_in", "label": "B60H1/00642", "strength": 0.75}, {"source": "n_hardware", "target": "p_headrest", "relation": "patented_in", "label": "A61B5/242-251", "strength": 0.85}, {"source": "n_behavior", "target": "p_auto", "relation": "patented_in", "label": "B60W60/A61B5/18", "strength": 0.85}, {"source": "n_emotion", "target": "p_auto", "relation": "patented_in", "label": "PAT9/PAT10", "strength": 0.8}, {"source": "m_confound", "target": "g_1", "relation": "solves", "label": "MTL ayrıştırma", "strength": 0.9}, {"source": "g_1", "target": "n_thermal", "relation": "gap_between", "label": "eksik fNIRS+ML", "strength": 0.9}, {"source": "g_1", "target": "n_emotion", "relation": "gap_between", "label": "stres örtüşmesi", "strength": 0.85}, {"source": "g_1", "target": "n_modes", "relation": "gap_between", "label": "aktif/otonom", "strength": 0.85}, {"source": "g_2", "target": "n_hardware", "relation": "lacks_validation", "label": "CISPR25/ISO11452", "strength": 0.9}, {"source": "g_2", "target": "a_dms", "relation": "lacks_validation", "label": "SOTIF/güneş NIR", "strength": 0.85}, {"source": "g_3", "target": "p_auto", "relation": "gap_between", "label": "kapalı çevrim IP", "strength": 0.8}, {"source": "g_3", "target": "a_tor", "relation": "lacks_validation", "label": "açık L3 kıyas", "strength": 0.85}, {"source": "g_4", "target": "m_fusion", "relation": "gap_between", "label": "eksik modalite", "strength": 0.85}, {"source": "g_4", "target": "m_domain", "relation": "gap_between", "label": "ECU nicemleme", "strength": 0.8}, {"source": "g_5", "target": "m_artifact", "relation": "gap_between", "label": "short-sep lock-in", "strength": 0.85}, {"source": "g_5", "target": "p_headrest", "relation": "lacks_validation", "label": "saç/IR engeli", "strength": 0.8}, {"source": "g_6", "target": "a_hvac", "relation": "gap_between", "label": "yerel HVAC", "strength": 0.8}, {"source": "g_6", "target": "a_tor", "relation": "gap_between", "label": "taşıt tutması", "strength": 0.8}, {"source": "p_hvac", "target": "a_hvac", "relation": "bridges_to", "label": "ticari HVAC", "strength": 0.7}, {"source": "p_headrest", "target": "a_dms", "relation": "bridges_to", "label": "başlık entegrasyonu", "strength": 0.75}, {"source": "m_fusion", "target": "m_domain", "relation": "bridges_to", "label": "transfer öğrenme", "strength": 0.7}], "gap_proposals": [{"id": "G1", "title": "Geçişken Araç Kabininde Isı × Duygu × Bilişsel Yük × SAE L0–L5 Çift-Modlu (EEG+fNIRS) Kapalı Çevrim Ayrıştırma", "gap_type": "unexplored_intersection", "engineering_domains": ["automotive", "mechanical", "eee", "mechatronics"], "description": "Aktif (L0–L2) ve pasif otonom (L3–L5) sürüş rejimlerinde geçişken ısıl konfor, duygusal stres ve bilişsel yük karıştırıcılarını eşzamanlı EEG+fNIRS ve çok-görevli öğrenmeyle (MTL) ayrıştıran kapalı çevrim kontrol çerçevesi.", "evidence_why_gap": "NARROWED_GAP — OpenAlex ('EEG fNIRS thermal comfort emotion autonomous manual driving closed-loop HVAC') 1 ilgisiz sonuç; geniş taramada P28 (Lu et al., 2026, kabin ısısı+yol tipi EEG iş yükü; fNIRS/otonom yok) ve P23/S1 (SSRN hakemsiz ön-baskı; kapalı çevrim ML yok) bulundu. Patentte US11383721B2 (Honda) kamera/baş-hareketi odaklıdır.", "proposed_methodology": "ISO 14505 uyumlu geçişken iklim odalı sürüş simülatöründe cinsiyet/yaş dengeli faktöriyel deney (aktif vs. L3 × ısıl koşul × duygu/yük); kısa-mesafe optotlu fNIRS + EEG; bağlam-koşullu MTL ve nedensel temsil ayrıştırması.", "expected_contribution": "Isıl rahatsızlığı duygusal stres ve iş yükünden ayıran ilk açık veri seti ve enerji-duyarlı nöro-HVAC kontrol mimarisi.", "related_node_ids": ["g_1", "n_thermal", "n_emotion", "n_modes", "m_confound"], "seed_papers": ["P6", "P7", "P8", "P9", "P10", "P11", "P17", "P23", "P24", "P28"], "seed_patents": ["US11279204B2", "CN121543017A", "US10867218B2", "US12612075B2", "CN121411527A"], "novelty_score": 5, "feasibility_score": 3, "impact_score": 5}, {"id": "G2", "title": "Gerçek EV Yol Koşullarında Titreşim, Güneş NIR, CISPR 25/ISO 11452 ve SOTIF Doğrulama Protokolü", "gap_type": "validation_testing_gap", "engineering_domains": ["eee", "automotive", "mechanical"], "description": "Elektrikli araç güç elektroniği ortamında eşzamanlı EEG+fNIRS sistemlerinin emisyon (CISPR 25), bağışıklık (ISO 11452), yol titreşimi, güneş/DMS IR paraziti ve ISO 21448 (SOTIF) tetikleyici koşulları altında doğrulanması.", "evidence_why_gap": "CONFIRMED_GAP — OpenAlex ('EEG fNIRS CISPR 25 electric vehicle on-road solar infrared SOTIF ISO 21448') 0 sonuç; Google Patents aynı sorguda 0 eşleşme döndürdü. P22 yalnızca EEG içermekte ve EMC ölçümü yapmamaktadır.", "proposed_methodology": "Gerçek EV test pisti ve yarı-yansız odada eşzamanlı EEG+fNIRS, ivmeölçer, NIR piranometre ve DMS/OMS IR LED çakışma kayıtları; CISPR 25/ISO 11452 ölçümü ve demografik adalet dahil SOTIF uç-durum kataloğu.", "expected_contribution": "Laboratuvar-yol boşluğunu kapatan standartlaştırılmış otomotiv nöro-algılama V&V kıyaslama protokolü.", "related_node_ids": ["g_2", "n_hardware", "a_dms"], "seed_papers": ["P1", "P2", "P4", "P18", "P19", "P21", "P22"], "seed_patents": ["US20240400114A1", "US11091168B2", "EP4651800A1"], "novelty_score": 4, "feasibility_score": 4, "impact_score": 5}, {"id": "G3", "title": "OEM IP Kümelerine Karşılık Açık Bilimde Güven-Kalibreli L3 Devralma (TOR) ve Kapalı Çevrim Güvenlik Mimarisi", "gap_type": "academic_patent_gap", "engineering_domains": ["automotive", "mechatronics"], "description": "Toyota/Lear/GM patentlerinin ötesinde, akademide tekrarlanabilir, otomasyona güven-kalibreli, EEG+fNIRS tabanlı kapalı çevrim SAE L3 devralma ve ISO 26262-9 uyumlu güvenlik mimarisi geliştirilmesi.", "evidence_why_gap": "NARROWED_GAP — OpenAlex 2 genel teslimat/tez (MEDIATOR 2021) döndürdü; Google Patents'te Affectiva US10922567B2 optik beyin fNIRS'i değil NIR yüz görüntüsü işlemektedir. Kapalı çevrim güven-kalibreli EEG+fNIRS TOR açık kıyaslaması eksiktir.", "proposed_methodology": "Simülasyon ve kapalı pistte EEG tehlike/uyanıklık yanıtlarını fNIRS güven/algısal yük kestirimiyle CAN/kamera doğrulamasına bağlayan, HARA/ASIL-farkındalıklı adaptif uyarı ve MRM geçiş mimarisi.", "expected_contribution": "Tescilli OEM sistemleriyle akademik nörobilim arasındaki köprüyü kuran açık L3 TOR doğrulama çerçevesi.", "related_node_ids": ["g_3", "p_auto", "a_tor"], "seed_papers": ["P2", "P15", "P16", "P18"], "seed_patents": ["US20240400114A1", "US20210153792A1", "US10867218B2", "US12612075B2", "CN120381272B"], "novelty_score": 4, "feasibility_score": 3, "impact_score": 5}, {"id": "G4", "title": "Eksik-Modalite Dayanıklı, Kişiden Bağımsız ve Gömülü ECU'ya Ölçeklenebilir Çok-Modlu Füzyon Boru Hattı", "gap_type": "trl_scalability_gap", "engineering_domains": ["eee", "mechatronics"], "description": "Güneş ışığı veya temas kaybı altında tek modalite çöktüğünde zarif bozunma sağlayan, kişiler-arası alan uyarlamalı ve gömülü otomotiv ECU/SoC için nicemlenmiş çift-hızlı EEG+fNIRS çıkarım mimarisi.", "evidence_why_gap": "CONFIRMED_GAP — OpenAlex ('missing modality EEG fNIRS driving embedded ECU quantization domain adaptation') 0 sonuç; Google Patents ('missing modality' / 'sensor dropout' + EEG AND fNIRS vehicle) 0 doğrudan eşleşme döndürdü.", "proposed_methodology": "Eğitimde modalite düşürme (modality dropout) ve SQI kapılı dikkat; Cross-Modal Transformer öğretmeninden hafif TC-ResNet/EEGNet öğrencisine bilgi damıtma, tamsayı nicemleme ve gömülü hedef gerçek zamanlı gecikme/güç profillemesi.", "expected_contribution": "Çevrimdışı yüksek kanallı laboratuvar modellerini otomotiv ECU bütçesine indiren ölçeklenebilir yazılım yığını.", "related_node_ids": ["g_4", "m_fusion", "m_domain"], "seed_papers": ["P11", "P12", "P13", "P19", "P20", "P25"], "seed_patents": ["US12662134B2", "CN121167647A", "CN121716717A", "US20240227823A9"], "novelty_score": 4, "feasibility_score": 4, "impact_score": 4}, {"id": "G5", "title": "Otomotiv Sınıfı Güneş/IR ve Hareket Dayanımlı Kuru/Kapasitif EEG + Kısa-Mesafe Lock-In Seyrek fNIRS Donanımı", "gap_type": "hardware_material_bottleneck", "engineering_domains": ["mechanical", "eee", "mechatronics"], "description": "Başlık veya giyilebilir/ear-EEG formunda saç, ter, titreşim ve güneş/DMS IR ışığına dayanıklı, kısa-mesafe optotlu ve lock-in modülasyonlu hibrit EEG+fNIRS sensör mimarisi.", "evidence_why_gap": "NARROWED_GAP — OpenAlex ('non-contact headrest fNIRS dry EEG automotive short-separation ambient sunlight') 0 sonuç; patent literatüründe genel başlık montajı ve ortam ışığı filtreleme fikirleri olsa da kısa-mesafe lock-in + kuru EEG araç içi doğrulaması eksiktir.", "proposed_methodology": "Çevrimdışı EEG kaynak lokalizasyonuyla seyrek kortikal bölgelere indirgenmiş optik/elektrot yerleşimi, kısa-uzun mesafeli dual-optot lock-in modülasyonu, optik bant-geçiren filtreleme ve triboelektrik/titreşim sönümleyici başlık mekaniği.", "expected_contribution": "Seri üretim araç içi kabul edilebilirlik ve sinyal bütünlüğü arasındaki donanım/malzeme darboğazını aşan prototip tasarım rehberi.", "related_node_ids": ["g_5", "m_artifact", "p_headrest"], "seed_papers": ["P21", "P22", "P26", "P27"], "seed_patents": ["US12446811B2", "US11091168B2", "CN121716717A", "US20210153792A1"], "novelty_score": 5, "feasibility_score": 2, "impact_score": 4}, {"id": "G6", "title": "SAE L3–L5 Yolcularında EV Taşıt Tutması × Isıl Konfor × Duygu/Güven İçin Hareket-HVAC Eş-Optimizasyonu", "gap_type": "unexplored_intersection", "engineering_domains": ["automotive", "mechanical", "mechatronics"], "description": "Otonom EV yolcularında taşıt tutması, ısıl rahatsızlık ve otomasyon güvenini aynı nörofizyolojik kestiriciden besleyerek yörünge/ivme-sarsıntı (jerk) planlayıcı ile bölgesel HVAC kontrolünü eş-optimize eden insan-merkezli döngü.", "evidence_why_gap": "CONFIRMED_GAP — OpenAlex ('EV motion sickness thermal comfort EEG fNIRS HVAC trajectory planning autonomous') 0 sonuç; Google Patents aynı eksende 0 doğrudan eşleşme döndürdü.", "proposed_methodology": "P4/P15/P16 tabanlı EEG+fNIRS yolcu durum kestiricisinin çok-amaçlı MPC çerçevesinde hem sarsıntı-sınırlı otonom hız/yörünge hem de ISO 14505 uyumlu yerel HVAC ve EV batarya enerji kısıtlarına bağlanması.", "expected_contribution": "Konfor, taşıt tutması önleme, güven ve EV enerji verimliliğini birleştiren yeni otonom kabin-şasi eş-kontrol paradigması.", "related_node_ids": ["g_6", "a_hvac", "a_tor"], "seed_papers": ["P4", "P10", "P15", "P16"], "seed_patents": ["US11279204B2", "CN219903983U", "US12612075B2", "WO2021216232A1"], "novelty_score": 4, "feasibility_score": 3, "impact_score": 4}]};
+
+(function () {
+  const isTR = GRAPH_DATA.language === "tr";
+  const T = {
+    papers: isTR ? "Makale" : "Papers",
+    patents: isTR ? "Patent" : "Patents",
+    nodes: isTR ? "Düğüm" : "Nodes",
+    gaps: isTR ? "Araştırma Açığı" : "Research Gaps",
+    tabInspector: isTR ? "Düğüm Detayı" : "Node Inspector",
+    tabGaps: isTR ? "Önerilen Konular" : "Gap Proposals",
+    fit: isTR ? "Sığdır" : "Fit",
+    reheat: isTR ? "Yeniden Yerleştir" : "Re-layout",
+    onlyGaps: isTR ? "Sadece Açıklar" : "Only Gaps",
+    allDomains: isTR ? "Tümü" : "All",
+    selectHint: isTR
+      ? "Bir düğüme tıklayarak özet, olgunluk düzeyi, bağlantılar ve ilgili araştırma açıklarını inceleyin. Düğümleri sürükleyebilir, fare tekerleğiyle yakınlaştırabilirsiniz."
+      : "Click any node to inspect its summary, maturity, connections, and linked research gaps. Drag nodes or scroll to zoom.",
+    summary: isTR ? "Yönetici Özeti" : "Executive Summary",
+    connections: isTR ? "Bağlantılar" : "Connections",
+    linkedGaps: isTR ? "İlişkili Araştırma Açığı Önerileri" : "Linked Research Gap Proposals",
+    whyGap: isTR ? "Neden Araştırma Açığı?" : "Why It's a Gap",
+    method: isTR ? "Önerilen Metodoloji" : "Proposed Methodology",
+    contribution: isTR ? "Beklenen Katkı" : "Expected Contribution",
+    novelty: isTR ? "Özgünlük" : "Novelty",
+    feasibility: isTR ? "Uygulanabilirlik" : "Feasibility",
+    impact: isTR ? "Etki" : "Impact",
+    priority: isTR ? "Öncelik" : "Priority",
+    seeds: isTR ? "Çekirdek Kaynaklar" : "Seed Sources",
+  };
+
+  const CAT_META = {
+    central:        { color: "#4f46e5", stroke: "#c7d2fe", r: 38, label: isTR ? "Ana Başlık" : "Central Topic" },
+    subtopic:       { color: "#2563eb", stroke: "#93c5fd", r: 26, label: isTR ? "Alt Başlık" : "Subtopic" },
+    method:         { color: "#0d9488", stroke: "#5eead4", r: 23, label: isTR ? "Yöntem" : "Method" },
+    application:    { color: "#059669", stroke: "#6ee7b7", r: 22, label: isTR ? "Uygulama" : "Application" },
+    patent_cluster: { color: "#d97706", stroke: "#fcd34d", r: 25, label: isTR ? "Patent Kümesi" : "Patent Cluster" },
+    research_gap:   { color: "#be123c", stroke: "#fda4af", r: 28, label: isTR ? "Araştırma Açığı" : "Research Gap" },
+  };
+
+  const MAT_LABELS = {
+    well_studied:   isTR ? "İyi Çalışılmış" : "Well Studied",
+    emerging:       isTR ? "Gelişmekte" : "Emerging",
+    patent_heavy:   isTR ? "Patent Yoğun" : "Patent Heavy",
+    under_explored: isTR ? "Az Araştırılmış" : "Under-Explored",
+    white_space:    isTR ? "Beyaz Alan (Açık)" : "White Space",
+  };
+
+  const DOMAIN_LABELS = {
+    automotive:   isTR ? "Otomotiv" : "Automotive",
+    mechatronics: isTR ? "Mekatronik" : "Mechatronics",
+    eee:          isTR ? "Elektrik-Elektronik" : "EEE",
+    mechanical:   isTR ? "Makina" : "Mechanical",
+  };
+
+  // Header
+  document.getElementById("hdr-title").textContent = GRAPH_DATA.topic;
+  document.getElementById("hdr-sub").textContent =
+    (GRAPH_DATA.domains || []).map(d => DOMAIN_LABELS[d] || d).join(" • ") +
+    "  |  " + (GRAPH_DATA.generated_at || "").slice(0, 10);
+
+  const statsEl = document.getElementById("hdr-stats");
+  [
+    [T.papers, (GRAPH_DATA.papers || []).length, ""],
+    [T.patents, (GRAPH_DATA.patents || []).length, ""],
+    [T.nodes, (GRAPH_DATA.nodes || []).length, ""],
+    [T.gaps, (GRAPH_DATA.gap_proposals || []).length, "gap"],
+  ].forEach(([lbl, val, cls]) => {
+    const div = document.createElement("div");
+    div.className = "stat " + cls;
+    div.innerHTML = `<span>${lbl}</span><b>${val}</b>`;
+    statsEl.appendChild(div);
+  });
+
+  document.getElementById("tab-inspector").textContent = T.tabInspector;
+  document.getElementById("tab-gaps").textContent = `${T.tabGaps} (${(GRAPH_DATA.gap_proposals || []).length})`;
+  document.getElementById("btn-fit").textContent = T.fit;
+  document.getElementById("btn-reheat").textContent = T.reheat;
+
+  // Tabs
+  document.querySelectorAll(".tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const target = btn.dataset.tab;
+      document.getElementById("body-inspector").classList.toggle("hidden", target !== "inspector");
+      document.getElementById("body-gaps").classList.toggle("hidden", target !== "gaps");
+    });
+  });
+
+  // State
+  const activeCats = new Set(Object.keys(CAT_META));
+  let activeDomain = "all";
+  let onlyGaps = false;
+  let selectedId = null;
+
+  // Category Toolbar
+  const catToolbar = document.getElementById("cat-toolbar");
+  Object.entries(CAT_META).forEach(([cat, meta]) => {
+    if (!(GRAPH_DATA.nodes || []).some(n => n.category === cat)) return;
+    const pill = document.createElement("button");
+    pill.className = "pill active";
+    pill.innerHTML = `<span class="${cat === "research_gap" ? "dot dashed" : "dot"}" style="background:${meta.color}"></span>${meta.label}`;
+    pill.addEventListener("click", () => {
+      onlyGaps = false;
+      gapFocusBtn.classList.remove("active");
+      if (activeCats.has(cat)) {
+        if (activeCats.size > 1) activeCats.delete(cat);
+      } else {
+        activeCats.add(cat);
+      }
+      pill.classList.toggle("active", activeCats.has(cat));
+      pill.classList.toggle("inactive", !activeCats.has(cat));
+      applyFilters();
+    });
+    catToolbar.appendChild(pill);
+  });
+
+  const gapFocusBtn = document.createElement("button");
+  gapFocusBtn.className = "pill gap-focus";
+  gapFocusBtn.textContent = "✦ " + T.onlyGaps;
+  gapFocusBtn.addEventListener("click", () => {
+    onlyGaps = !onlyGaps;
+    gapFocusBtn.classList.toggle("active", onlyGaps);
+    applyFilters();
+  });
+  catToolbar.appendChild(gapFocusBtn);
+
+  // Domain Toolbar
+  const domainBar = document.getElementById("domain-toolbar");
+  const uniqueDomains = new Set();
+  (GRAPH_DATA.nodes || []).forEach(n => (n.engineering_domains || []).forEach(d => uniqueDomains.add(d)));
+  ["all", ...uniqueDomains].forEach(dom => {
+    const btn = document.createElement("button");
+    btn.className = "pill" + (dom === "all" ? " active" : "");
+    btn.textContent = dom === "all" ? T.allDomains : (DOMAIN_LABELS[dom] || dom);
+    btn.addEventListener("click", () => {
+      activeDomain = dom;
+      domainBar.querySelectorAll(".pill").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      applyFilters();
+    });
+    domainBar.appendChild(btn);
+  });
+
+  // Graph data + radial-ring initialization
+  const nodes = (GRAPH_DATA.nodes || []).map(n => ({ ...n, x: 0, y: 0, vx: 0, vy: 0, fx: null, fy: null }));
+  const nodeMap = new Map(nodes.map(n => [n.id, n]));
+  const edges = (GRAPH_DATA.edges || []).filter(e => nodeMap.has(e.source) && nodeMap.has(e.target));
+
+  function radialInit() {
+    const central = nodes.filter(n => n.category === "central");
+    const ring1 = nodes.filter(n => ["subtopic", "application"].includes(n.category));
+    const ring2 = nodes.filter(n => ["method", "patent_cluster"].includes(n.category));
+    const ring3 = nodes.filter(n => n.category === "research_gap");
+
+    central.forEach((n, i) => {
+      const a = (i / Math.max(central.length, 1)) * Math.PI * 2;
+      const r = central.length > 1 ? 65 : 0;
+      n.x = Math.cos(a) * r; n.y = Math.sin(a) * r; n.vx = 0; n.vy = 0;
+    });
+    const placeRing = (arr, radius, offset) => {
+      arr.forEach((n, i) => {
+        const a = offset + (i / Math.max(arr.length, 1)) * Math.PI * 2;
+        n.x = Math.cos(a) * radius; n.y = Math.sin(a) * radius; n.vx = 0; n.vy = 0;
+      });
+    };
+    placeRing(ring1, 185, -Math.PI / 2);
+    placeRing(ring2, 285, -Math.PI / 3);
+    placeRing(ring3, 390, -Math.PI / 4);
+  }
+  radialInit();
+
+  // Concentric guide circles
+  const ringGuides = document.getElementById("ring-guides");
+  [
+    [185, "rgba(148,163,184,0.12)", ""],
+    [285, "rgba(148,163,184,0.10)", "4 6"],
+    [390, "rgba(244,63,94,0.22)", "8 6"],
+  ].forEach(([r, stroke, dash]) => {
+    const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    c.setAttribute("cx", "0"); c.setAttribute("cy", "0"); c.setAttribute("r", String(r));
+    c.setAttribute("fill", "none"); c.setAttribute("stroke", stroke); c.setAttribute("stroke-width", "1.2");
+    if (dash) c.setAttribute("stroke-dasharray", dash);
+    ringGuides.appendChild(c);
+  });
+
+  // Render SVG elements
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const edgesLayer = document.getElementById("edges-layer");
+  const nodesLayer = document.getElementById("nodes-layer");
+
+  const edgeEls = edges.map(e => {
+    const g = document.createElementNS(SVG_NS, "g");
+    const line = document.createElementNS(SVG_NS, "line");
+    line.setAttribute("class", "edge-line");
+    const isGap = e.relation === "gap_between" || e.relation === "lacks_validation";
+    const isBridge = e.relation === "bridges_to";
+    line.setAttribute("stroke", isGap ? "#fb7185" : isBridge ? "#38bdf8" : "#475569");
+    line.setAttribute("stroke-width", String(1.2 + (e.strength || 0.6) * 1.4));
+    if (isGap) line.setAttribute("stroke-dasharray", "6 4");
+    line.setAttribute("marker-end", isGap ? "url(#arrow-gap)" : isBridge ? "url(#arrow-bridge)" : "url(#arrow)");
+
+    const lbl = document.createElementNS(SVG_NS, "text");
+    lbl.setAttribute("class", "edge-label");
+    lbl.textContent = e.label || "";
+    g.appendChild(line);
+    g.appendChild(lbl);
+    edgesLayer.appendChild(g);
+    return { edge: e, g, line, lbl };
+  });
+
+  function wrapSvgLabel(text, maxChars) {
+    const words = (text || "").split(/\s+/);
+    const lines = [];
+    let cur = "";
+    words.forEach(w => {
+      if ((cur + " " + w).trim().length <= maxChars) cur = (cur + " " + w).trim();
+      else { if (cur) lines.push(cur); cur = w; }
+    });
+    if (cur) lines.push(cur);
+    return lines.slice(0, 3);
+  }
+
+  let dragNode = null;
+  const nodeEls = nodes.map(n => {
+    const meta = CAT_META[n.category] || CAT_META.subtopic;
+    const g = document.createElementNS(SVG_NS, "g");
+    g.setAttribute("class", "node-group");
+
+    if (n.category === "central") {
+      const halo = document.createElementNS(SVG_NS, "circle");
+      halo.setAttribute("r", String(meta.r + 9));
+      halo.setAttribute("fill", "rgba(99,102,241,0.16)");
+      halo.setAttribute("stroke", "rgba(165,180,252,0.5)");
+      halo.setAttribute("stroke-width", "1.5");
+      g.appendChild(halo);
+    }
+    if (n.category === "research_gap") {
+      const ring = document.createElementNS(SVG_NS, "circle");
+      ring.setAttribute("class", "node-gap-ring");
+      ring.setAttribute("r", String(meta.r + 7));
+      ring.setAttribute("fill", "rgba(244,63,94,0.12)");
+      ring.setAttribute("stroke", "#fb7185");
+      ring.setAttribute("stroke-width", "2.2");
+      ring.setAttribute("stroke-dasharray", "6 4");
+      g.appendChild(ring);
+    }
+
+    const circle = document.createElementNS(SVG_NS, "circle");
+    circle.setAttribute("r", String(meta.r));
+    circle.setAttribute("fill", meta.color);
+    circle.setAttribute("stroke", meta.stroke);
+    circle.setAttribute("stroke-width", n.category === "research_gap" ? "2.4" : "1.8");
+    if (n.category === "research_gap") circle.setAttribute("stroke-dasharray", "5 3");
+    g.appendChild(circle);
+
+    const badge = document.createElementNS(SVG_NS, "text");
+    badge.setAttribute("class", "node-sub");
+    badge.setAttribute("y", "4");
+    badge.textContent = n.category === "research_gap" ? "GAP" : `P:${n.paper_count} | Pat:${n.patent_count}`;
+    g.appendChild(badge);
+
+    const labelLines = wrapSvgLabel(n.label, 20);
+    labelLines.forEach((lineTxt, idx) => {
+      const t = document.createElementNS(SVG_NS, "text");
+      t.setAttribute("class", "node-label");
+      t.setAttribute("y", String(meta.r + 16 + idx * 14));
+      t.textContent = lineTxt;
+      g.appendChild(t);
+    });
+
+    g.addEventListener("pointerdown", ev => {
+      ev.stopPropagation();
+      dragNode = n;
+      n.fx = n.x; n.fy = n.y;
+      g.setPointerCapture(ev.pointerId);
+      selectNode(n.id);
+    });
+    g.addEventListener("pointermove", ev => {
+      if (dragNode !== n) return;
+      const pt = clientToWorld(ev.clientX, ev.clientY);
+      n.fx = pt.x; n.fy = pt.y; n.x = pt.x; n.y = pt.y;
+      renderPositions();
+    });
+    g.addEventListener("pointerup", () => {
+      if (dragNode === n) { n.fx = null; n.fy = null; dragNode = null; }
+    });
+
+    nodesLayer.appendChild(g);
+    return { node: n, g, circle };
+  });
+
+  // Physics relaxation
+  function stepPhysics(steps) {
+    const kRepel = 22000;
+    const kSpring = 0.018;
+    for (let s = 0; s < steps; s++) {
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const a = nodes[i], b = nodes[j];
+          let dx = b.x - a.x, dy = b.y - a.y;
+          let d2 = dx * dx + dy * dy + 1;
+          let d = Math.sqrt(d2);
+          let f = kRepel / d2;
+          if (d < 115) f += (115 - d) * 0.25;
+          const fx = (dx / d) * f, fy = (dy / d) * f;
+          if (a.fx === null) { a.vx -= fx; a.vy -= fy; }
+          if (b.fx === null) { b.vx += fx; b.vy += fy; }
+        }
+      }
+      edges.forEach(e => {
+        const a = nodeMap.get(e.source), b = nodeMap.get(e.target);
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const d = Math.sqrt(dx * dx + dy * dy) || 1;
+        const ideal = (a.category === "research_gap" || b.category === "research_gap") ? 200 : 145;
+        const f = (d - ideal) * kSpring * (e.strength || 0.6);
+        const fx = (dx / d) * f, fy = (dy / d) * f;
+        if (a.fx === null) { a.vx += fx; a.vy += fy; }
+        if (b.fx === null) { b.vx -= fx; b.vy -= fy; }
+      });
+      // Soft radial target pull keeps gaps on outer frontier
+      nodes.forEach(n => {
+        if (n.fx !== null) return;
+        const targetR = n.category === "central" ? 0
+          : (n.category === "subtopic" || n.category === "application") ? 185
+          : (n.category === "method" || n.category === "patent_cluster") ? 285
+          : 390;
+        const d = Math.sqrt(n.x * n.x + n.y * n.y) || 0.001;
+        const pull = (targetR - d) * 0.035;
+        n.vx += (n.x / d) * pull;
+        n.vy += (n.y / d) * pull;
+        n.vx *= 0.72; n.vy *= 0.72;
+        n.x += n.vx; n.y += n.vy;
+      });
+    }
+  }
+
+  function renderPositions() {
+    nodeEls.forEach(({ node, g }) => {
+      g.setAttribute("transform", `translate(${node.x.toFixed(1)},${node.y.toFixed(1)})`);
+    });
+    edgeEls.forEach(({ edge, line, lbl }) => {
+      const a = nodeMap.get(edge.source), b = nodeMap.get(edge.target);
+      line.setAttribute("x1", a.x.toFixed(1)); line.setAttribute("y1", a.y.toFixed(1));
+      line.setAttribute("x2", b.x.toFixed(1)); line.setAttribute("y2", b.y.toFixed(1));
+      lbl.setAttribute("x", ((a.x + b.x) / 2).toFixed(1));
+      lbl.setAttribute("y", ((a.y + b.y) / 2 - 4).toFixed(1));
+    });
+  }
+
+  // Pan & Zoom
+  const svg = document.getElementById("graph");
+  const viewport = document.getElementById("viewport");
+  let panX = 0, panY = 0, scale = 0.85, isPanning = false, startX = 0, startY = 0;
+
+  function applyTransform() {
+    viewport.setAttribute("transform", `translate(${panX.toFixed(1)},${panY.toFixed(1)}) scale(${scale.toFixed(3)})`);
+  }
+  function fitView() {
+    const rect = svg.getBoundingClientRect();
+    panX = rect.width / 2; panY = rect.height / 2;
+    const minDim = Math.min(rect.width, rect.height);
+    scale = Math.max(0.45, Math.min(1.05, minDim / 980));
+    applyTransform();
+  }
+  function clientToWorld(cx, cy) {
+    const rect = svg.getBoundingClientRect();
+    return { x: (cx - rect.left - panX) / scale, y: (cy - rect.top - panY) / scale };
+  }
+
+  svg.addEventListener("pointerdown", ev => {
+    if (dragNode) return;
+    isPanning = true; svg.classList.add("dragging");
+    startX = ev.clientX - panX; startY = ev.clientY - panY;
+  });
+  svg.addEventListener("pointermove", ev => {
+    if (!isPanning) return;
+    panX = ev.clientX - startX; panY = ev.clientY - startY;
+    applyTransform();
+  });
+  window.addEventListener("pointerup", () => { isPanning = false; svg.classList.remove("dragging"); });
+  svg.addEventListener("wheel", ev => {
+    ev.preventDefault();
+    const factor = ev.deltaY < 0 ? 1.12 : 0.89;
+    const rect = svg.getBoundingClientRect();
+    const mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+    const wx = (mx - panX) / scale, wy = (my - panY) / scale;
+    scale = Math.max(0.28, Math.min(2.6, scale * factor));
+    panX = mx - wx * scale; panY = my - wy * scale;
+    applyTransform();
+  }, { passive: false });
+
+  document.getElementById("btn-zin").onclick = () => { scale = Math.min(2.6, scale * 1.18); applyTransform(); };
+  document.getElementById("btn-zout").onclick = () => { scale = Math.max(0.28, scale * 0.85); applyTransform(); };
+  document.getElementById("btn-fit").onclick = fitView;
+  document.getElementById("btn-reheat").onclick = () => { radialInit(); stepPhysics(90); renderPositions(); fitView(); };
+
+  function nodeMatchesFilter(n) {
+    if (onlyGaps) {
+      if (n.category === "research_gap") return true;
+      return edges.some(e => {
+        const other = e.source === n.id ? nodeMap.get(e.target) : e.target === n.id ? nodeMap.get(e.source) : null;
+        return other && other.category === "research_gap";
+      });
+    }
+    if (!activeCats.has(n.category)) return false;
+    if (activeDomain !== "all" && n.category !== "central") {
+      return (n.engineering_domains || []).includes(activeDomain);
+    }
+    return true;
+  }
+
+  function applyFilters() {
+    const visible = new Set(nodes.filter(nodeMatchesFilter).map(n => n.id));
+    nodeEls.forEach(({ node, g }) => g.classList.toggle("dimmed", !visible.has(node.id)));
+    edgeEls.forEach(({ edge, g }) => g.classList.toggle("dimmed", !(visible.has(edge.source) && visible.has(edge.target))));
+  }
+
+  function esc(s) {
+    return String(s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  }
+
+  function renderScoreBar(label, val, color) {
+    const pct = Math.max(0, Math.min(100, (Number(val || 0) / 5) * 100));
+    return `<div class="score-box"><span>${label} (${val}/5)</span><div class="bar"><i style="width:${pct}%;background:${color}"></i></div></div>`;
+  }
+
+  function selectNode(id) {
+    selectedId = id;
+    const n = nodeMap.get(id);
+    if (!n) return;
+
+    document.querySelectorAll(".tab")[0].click();
+    const meta = CAT_META[n.category] || CAT_META.subtopic;
+    const body = document.getElementById("body-inspector");
+    const domBadges = (n.engineering_domains || []).map(d => `<span class="badge badge-domain">${esc(DOMAIN_LABELS[d] || d)}</span>`).join("");
+    const connected = edges.filter(e => e.source === id || e.target === id);
+    const linkedGaps = (GRAPH_DATA.gap_proposals || []).filter(g => (g.related_node_ids || []).includes(id));
+
+    let html = `
+      <div class="card ${n.category === "research_gap" ? "gap-card" : ""}">
+        <div style="margin-bottom:6px">
+          <span class="badge ${n.category === "research_gap" ? "badge-gap" : "badge-mat"}">${esc(meta.label)}</span>
+          <span class="badge badge-mat">${esc(MAT_LABELS[n.maturity] || n.maturity)}</span>
+        </div>
+        <h3>${esc(n.label)}</h3>
+        <div style="margin:6px 0">${domBadges}</div>
+        <div class="kv">
+          <div class="kv-box"><b>${n.paper_count || 0}</b><span>${T.papers}</span></div>
+          <div class="kv-box"><b>${n.patent_count || 0}</b><span>${T.patents}</span></div>
+        </div>
+        <p>${esc(n.summary)}</p>
+      </div>
+    `;
+
+    if (connected.length) {
+      html += `<div class="meta-label" style="margin:10px 0 6px;font-size:11px;color:#94a3b8;font-weight:700">${T.connections} (${connected.length})</div>`;
+      connected.forEach(e => {
+        const otherId = e.source === id ? e.target : e.source;
+        const other = nodeMap.get(otherId);
+        if (!other) return;
+        const arrow = e.source === id ? "→" : "←";
+        html += `<div class="edge-item" data-jump="${esc(otherId)}">
+          <span>${arrow} ${esc(other.label)}</span>
+          <span class="edge-rel">${esc(e.label || e.relation)}</span>
+        </div>`;
+      });
+    }
+
+    if (linkedGaps.length) {
+      html += `<div class="meta-label" style="margin:14px 0 6px;font-size:11px;color:#fda4af;font-weight:700">${T.linkedGaps}</div>`;
+      linkedGaps.forEach(gp => {
+        html += `<div class="card gap-card">
+          <h3>${esc(gp.id)} — ${esc(gp.title)}</h3>
+          <p>${esc(gp.description)}</p>
+          <div class="score-grid">
+            ${renderScoreBar(T.novelty, gp.novelty_score, "#f43f5e")}
+            ${renderScoreBar(T.feasibility, gp.feasibility_score, "#10b981")}
+            ${renderScoreBar(T.impact, gp.impact_score, "#6366f1")}
+          </div>
+        </div>`;
+      });
+    }
+
+    body.innerHTML = html;
+    body.querySelectorAll("[data-jump]").forEach(el => el.addEventListener("click", () => selectNode(el.dataset.jump)));
+    nodeEls.forEach(({ node, circle }) => {
+      circle.setAttribute("stroke-width", node.id === id ? "4" : (node.category === "research_gap" ? "2.4" : "1.8"));
+    });
+  }
+
+  function renderDefaultInspector() {
+    const body = document.getElementById("body-inspector");
+    body.innerHTML = `
+      <p class="hint">${T.selectHint}</p>
+      <div class="card">
+        <h3>${T.summary}</h3>
+        <p>${esc(GRAPH_DATA.executive_summary)}</p>
+      </div>
+    `;
+  }
+
+  function renderGapsTab() {
+    const body = document.getElementById("body-gaps");
+    const sorted = [...(GRAPH_DATA.gap_proposals || [])].sort((a, b) => {
+      const sa = 0.4 * a.novelty_score + 0.35 * a.impact_score + 0.25 * a.feasibility_score;
+      const sb = 0.4 * b.novelty_score + 0.35 * b.impact_score + 0.25 * b.feasibility_score;
+      return sb - sa;
+    });
+    if (!sorted.length) { body.innerHTML = `<p class="hint">-</p>`; return; }
+    body.innerHTML = sorted.map(g => {
+      const pri = (0.4 * g.novelty_score + 0.35 * g.impact_score + 0.25 * g.feasibility_score).toFixed(2);
+      const doms = (g.engineering_domains || []).map(d => `<span class="badge badge-domain">${esc(DOMAIN_LABELS[d] || d)}</span>`).join("");
+      const seeds = [...(g.seed_papers || []), ...(g.seed_patents || [])].join(", ");
+      const firstNode = (g.related_node_ids || [])[0] || "";
+      return `<div class="card gap-card" data-jump="${esc(firstNode)}">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <span class="badge badge-gap">${esc(g.id)} • ${esc(g.gap_type.replace(/_/g, " "))}</span>
+          <span style="font-size:11px;color:#fda4af;font-weight:700">${T.priority}: ${pri}</span>
+        </div>
+        <h3>${esc(g.title)}</h3>
+        <div style="margin:4px 0">${doms}</div>
+        <p>${esc(g.description)}</p>
+        <div class="meta-label">${T.whyGap}</div><p>${esc(g.evidence_why_gap)}</p>
+        <div class="meta-label">${T.method}</div><p>${esc(g.proposed_methodology)}</p>
+        <div class="meta-label">${T.contribution}</div><p>${esc(g.expected_contribution)}</p>
+        ${seeds ? `<div class="meta-label">${T.seeds}</div><p>${esc(seeds)}</p>` : ""}
+        <div class="score-grid">
+          ${renderScoreBar(T.novelty, g.novelty_score, "#f43f5e")}
+          ${renderScoreBar(T.feasibility, g.feasibility_score, "#10b981")}
+          ${renderScoreBar(T.impact, g.impact_score, "#6366f1")}
+        </div>
+      </div>`;
+    }).join("");
+    body.querySelectorAll("[data-jump]").forEach(el => {
+      if (el.dataset.jump) el.addEventListener("click", () => selectNode(el.dataset.jump));
+    });
+  }
+
+  stepPhysics(120);
+  renderPositions();
+  fitView();
+  renderDefaultInspector();
+  renderGapsTab();
+  window.addEventListener("resize", fitView);
+})();
+</script>
+</body>
+</html>
